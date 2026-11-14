@@ -4,11 +4,9 @@ import { formatWktPoint, calculateTariff } from '../utils/spatial.js';
 /**
  * Get initial map layers: mechanics, sparepart shops, and geofence zones
  * GET /api/map/initial-data
- * All spatial geometries parsed using ST_AsGeoJSON() and ST_X/ST_Y
  */
 export const getInitialMapData = async (req, res) => {
   try {
-    // 1. Fetch mechanics with coordinates parsed via ST_X, ST_Y and ST_AsGeoJSON
     const [mechanics] = await pool.query(`
       SELECT 
         mechanic_id, full_name, phone_number, status_active,
@@ -19,7 +17,6 @@ export const getInitialMapData = async (req, res) => {
       FROM mekanik
     `);
 
-    // 2. Fetch sparepart stores parsed via ST_X, ST_Y and ST_AsGeoJSON
     const [stores] = await pool.query(`
       SELECT 
         store_id, store_name, address,
@@ -29,7 +26,6 @@ export const getInitialMapData = async (req, res) => {
       FROM toko_sparepart
     `);
 
-    // 3. Fetch geofence polygons parsed via ST_AsGeoJSON and ST_AsText
     const [zones] = await pool.query(`
       SELECT 
         zone_id, zone_name, base_rate, rate_per_km,
@@ -39,7 +35,6 @@ export const getInitialMapData = async (req, res) => {
       FROM zona_geofence
     `);
 
-    // Format geometries cleanly for Leaflet rendering
     const formattedMechanics = (mechanics || []).map((m) => {
       let geojson = null;
       try {
@@ -95,7 +90,7 @@ export const getInitialMapData = async (req, res) => {
     return res.json({
       success: true,
       data: {
-        center: { lat: -2.115, lng: 106.111 }, // Pangkalpinang - Balunijuk center
+        center: { lat: -2.0980, lng: 106.1080 },
         mechanics: formattedMechanics,
         stores: formattedStores,
         zones: formattedZones,
@@ -112,13 +107,12 @@ export const getInitialMapData = async (req, res) => {
 };
 
 /**
- * Find nearest SIAGA mechanics based on incident coordinates
+ * Find nearest SIAGA mechanics (Supports Direct 2-Point & Multi-Point via Sparepart Store)
  * POST /api/emergency/nearest-mechanics
- * Uses MySQL ST_Distance_Sphere(current_location, ST_GeomFromText('POINT(lat lng)', 4326))
  */
 export const getNearestMechanics = async (req, res) => {
   try {
-    const { lat, lng } = req.body;
+    const { lat, lng, store_id = null } = req.body;
 
     if (lat === undefined || lng === undefined) {
       return res.status(400).json({
@@ -129,37 +123,90 @@ export const getNearestMechanics = async (req, res) => {
 
     const numericLat = parseFloat(lat);
     const numericLng = parseFloat(lng);
-    const pointWkt = formatWktPoint(numericLat, numericLng);
+    const incidentPointWkt = formatWktPoint(numericLat, numericLng);
 
-    // SQL using ST_Distance_Sphere for geodesic distance
-    const [rows] = await pool.query(
-      `
-      SELECT 
-        mechanic_id, full_name, phone_number, status_active,
-        ST_X(current_location) AS lat,
-        ST_Y(current_location) AS lng,
-        ROUND(ST_Distance_Sphere(current_location, ST_GeomFromText(?, 4326)) / 1000, 2) AS distance_km,
-        ST_AsGeoJSON(current_location) AS location_geojson
-      FROM mekanik
-      WHERE status_active = 'SIAGA'
-      ORDER BY distance_km ASC
-    `,
-      [pointWkt]
-    );
+    let selectedStore = null;
+    if (store_id) {
+      const [storeRows] = await pool.query(
+        'SELECT store_id, store_name, ST_X(location) AS lat, ST_Y(location) AS lng FROM toko_sparepart WHERE store_id = ? LIMIT 1',
+        [Number(store_id)]
+      );
+      if (storeRows && storeRows.length > 0) {
+        selectedStore = {
+          id: storeRows[0].store_id,
+          name: storeRows[0].store_name,
+          lat: Number(storeRows[0].lat),
+          lng: Number(storeRows[0].lng),
+        };
+      }
+    }
 
-    const mechanics = (rows || []).map((m) => ({
-      id: m.mechanic_id,
-      name: m.full_name,
-      phone: m.phone_number,
-      status: m.status_active,
-      lat: Number(m.lat),
-      lng: Number(m.lng),
-      distance_km: Number(m.distance_km),
-    }));
+    let rows = [];
+    if (selectedStore) {
+      const storePointWkt = formatWktPoint(selectedStore.lat, selectedStore.lng);
+      const [multiRows] = await pool.query(
+        `
+        SELECT 
+          mechanic_id, full_name, phone_number, status_active,
+          ST_X(current_location) AS lat,
+          ST_Y(current_location) AS lng,
+          ROUND(ST_Distance_Sphere(current_location, ST_GeomFromText(?, 4326)) / 1000, 2) AS leg1_km,
+          ROUND(ST_Distance_Sphere(ST_GeomFromText(?, 4326), ST_GeomFromText(?, 4326)) / 1000, 2) AS leg2_km,
+          ROUND((
+            ST_Distance_Sphere(current_location, ST_GeomFromText(?, 4326)) +
+            ST_Distance_Sphere(ST_GeomFromText(?, 4326), ST_GeomFromText(?, 4326))
+          ) / 1000, 2) AS distance_km
+        FROM mekanik
+        WHERE status_active = 'SIAGA'
+        ORDER BY distance_km ASC
+        `,
+        [storePointWkt, storePointWkt, incidentPointWkt, storePointWkt, storePointWkt, incidentPointWkt]
+      );
+      rows = multiRows;
+    } else {
+      const [directRows] = await pool.query(
+        `
+        SELECT 
+          mechanic_id, full_name, phone_number, status_active,
+          ST_X(current_location) AS lat,
+          ST_Y(current_location) AS lng,
+          ROUND(ST_Distance_Sphere(current_location, ST_GeomFromText(?, 4326)) / 1000, 2) AS leg1_km,
+          0 AS leg2_km,
+          ROUND(ST_Distance_Sphere(current_location, ST_GeomFromText(?, 4326)) / 1000, 2) AS distance_km
+        FROM mekanik
+        WHERE status_active = 'SIAGA'
+        ORDER BY distance_km ASC
+        `,
+        [incidentPointWkt, incidentPointWkt]
+      );
+      rows = directRows;
+    }
+
+    const mechanics = (rows || []).map((m) => {
+      const mLat = Number(m.lat);
+      const mLng = Number(m.lng);
+      const routePoints = selectedStore
+        ? [[mLat, mLng], [selectedStore.lat, selectedStore.lng], [numericLat, numericLng]]
+        : [[mLat, mLng], [numericLat, numericLng]];
+
+      return {
+        id: m.mechanic_id,
+        name: m.full_name,
+        phone: m.phone_number,
+        status: m.status_active,
+        lat: mLat,
+        lng: mLng,
+        leg1_km: Number(m.leg1_km),
+        leg2_km: Number(m.leg2_km),
+        distance_km: Number(m.distance_km),
+        route_points: routePoints,
+      };
+    });
 
     return res.json({
       success: true,
       incident_point: { lat: numericLat, lng: numericLng },
+      selected_store: selectedStore,
       count: mechanics.length,
       mechanics,
     });
@@ -176,7 +223,6 @@ export const getNearestMechanics = async (req, res) => {
 /**
  * Check Geofence and compute dynamic tariff
  * POST /api/emergency/check-geofence
- * Uses ST_Contains(boundary, ST_GeomFromText('POINT(lat lng)', 4326))
  */
 export const checkGeofence = async (req, res) => {
   try {
@@ -191,7 +237,7 @@ export const checkGeofence = async (req, res) => {
 
     const numericLat = parseFloat(lat);
     const numericLng = parseFloat(lng);
-    const numericDist = parseFloat(distance_km) || 1.0;
+    const numericDist = parseFloat(distance_km) || 0;
     const pointWkt = formatWktPoint(numericLat, numericLng);
 
     const [zones] = await pool.query(
@@ -202,13 +248,13 @@ export const checkGeofence = async (req, res) => {
       FROM zona_geofence
       WHERE ST_Contains(boundary, ST_GeomFromText(?, 4326)) = 1
       LIMIT 1
-    `,
+      `,
       [pointWkt, pointWkt]
     );
 
     let zoneResult = null;
-    let baseRate = 10000;
-    let ratePerKm = 3000;
+    let baseRate = 0;
+    let ratePerKm = 0;
     let isWithinKnownZone = false;
 
     if (zones && zones.length > 0) {
@@ -218,7 +264,9 @@ export const checkGeofence = async (req, res) => {
       isWithinKnownZone = true;
     }
 
-    const tariff = calculateTariff(numericDist, baseRate, ratePerKm);
+    const tariff = isWithinKnownZone
+      ? calculateTariff(numericDist, baseRate, ratePerKm)
+      : { distanceKm: numericDist, baseRate: 0, ratePerKm: 0, distanceCost: 0, totalCost: 0 };
 
     return res.json({
       success: true,
@@ -230,12 +278,14 @@ export const checkGeofence = async (req, res) => {
             name: zoneResult.zone_name,
             base_rate: baseRate,
             rate_per_km: ratePerKm,
+            is_supported: true,
           }
         : {
             id: null,
-            name: 'Zona Luar Pangkalpinang (Standar)',
-            base_rate: baseRate,
-            rate_per_km: ratePerKm,
+            name: 'Di Luar Jangkauan Layanan',
+            base_rate: 0,
+            rate_per_km: 0,
+            is_supported: false,
           },
       tariff: {
         distance_km: tariff.distanceKm,
@@ -243,7 +293,9 @@ export const checkGeofence = async (req, res) => {
         rate_per_km: tariff.ratePerKm,
         distance_cost: tariff.distanceCost,
         total_cost: tariff.totalCost,
-        formatted_total: `Rp ${tariff.totalCost.toLocaleString('id-ID')}`,
+        formatted_total: isWithinKnownZone
+          ? `Rp ${tariff.totalCost.toLocaleString('id-ID')}`
+          : 'Tidak Terjangkau',
       },
     });
   } catch (error) {

@@ -3,26 +3,92 @@ import { authAPI } from '../services/api.js';
 
 const AuthContext = createContext(null);
 
+// Master Data Akun Bawaan Koridor Balunijuk UBB - Pangkalpinang (Sinkron dengan DB)
+const PRESET_ACCOUNTS = {
+  customer: [
+    {
+      id: 1,
+      role: 'customer',
+      full_name: 'Rizky Pratama (Mahasiswa UBB)',
+      phone_number: '081278901234',
+    },
+  ],
+  mechanic: [
+    {
+      id: 1,
+      role: 'mechanic',
+      full_name: 'Pos Montir 1 - Balunijuk UBB (BSM)',
+      phone_number: '081271829301',
+      status_active: 'SIAGA',
+    },
+    {
+      id: 2,
+      role: 'mechanic',
+      full_name: 'Pos Montir 2 - Selindung Baru (Wong Kito)',
+      phone_number: '081368904412',
+      status_active: 'SIAGA',
+    },
+    {
+      id: 3,
+      role: 'mechanic',
+      full_name: 'Pos Montir 3 - Gabek Dua (Ahiung)',
+      phone_number: '082175261096',
+      status_active: 'SIAGA',
+    },
+    {
+      id: 4,
+      role: 'mechanic',
+      full_name: 'Pos Montir 4 - Pangkalpinang Pusat (Adil)',
+      phone_number: '081274996753',
+      status_active: 'SIAGA',
+    },
+  ],
+  admin: [
+    {
+      id: 999,
+      role: 'admin',
+      full_name: 'Admin Dispatch GIS Bangka',
+      phone_number: '081100001111',
+    },
+  ],
+};
+
+function normalizeDigits(phone) {
+  return String(phone || '').replace(/\D/g, '');
+}
+
+// Migrasi otomatis akun pelanggan lama yang nomornya sempat bentrok dengan Pos Montir 1
+function sanitizeCachedUser(parsedUser) {
+  if (!parsedUser || typeof parsedUser !== 'object') return null;
+  if (
+    parsedUser.role === 'customer' &&
+    normalizeDigits(parsedUser.phone_number) === '081271829301'
+  ) {
+    return {
+      ...parsedUser,
+      phone_number: '081278901234',
+    };
+  }
+  return parsedUser;
+}
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem('titikkunci_user');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        return sanitizeCachedUser(parsed);
       } catch (e) {
-        return null;
+        return PRESET_ACCOUNTS.customer[0];
       }
     }
-    // Default demo user: Rizky Pratama (Customer)
-    return {
-      id: 1,
-      role: 'customer',
-      full_name: 'Rizky Pratama (Mahasiswa UBB)',
-      phone_number: '081271829301',
-    };
+    return PRESET_ACCOUNTS.customer[0];
   });
 
-  const [token, setToken] = useState(() => localStorage.getItem('titikkunci_token') || 'demo_token_init');
+  const [token, setToken] = useState(
+    () => localStorage.getItem('titikkunci_token') || 'demo_token_init'
+  );
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -40,15 +106,43 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (phoneNumber, role = 'customer') => {
     setLoading(true);
+    const cleanPhone = normalizeDigits(phoneNumber);
+
     try {
-      const response = await authAPI.login({ phone_number: phoneNumber, role });
+      const response = await authAPI.login({ phone_number: cleanPhone, role });
       const { user: userData, token: jwtToken } = response.data;
-      setUser(userData);
+      const cleanUser = sanitizeCachedUser(userData);
+      setUser(cleanUser);
       setToken(jwtToken);
-      return { success: true, user: userData };
+      return { success: true, user: cleanUser };
     } catch (error) {
-      console.error('Login error:', error);
-      const message = error.response?.data?.message || 'Nomor telepon tidak valid atau belum terdaftar.';
+      const presetPool = PRESET_ACCOUNTS[role] || [];
+      const matchedPreset = presetPool.find(
+        (acc) => normalizeDigits(acc.phone_number) === cleanPhone
+      );
+      if (matchedPreset) {
+        setUser(matchedPreset);
+        setToken(`local_token_${role}_${matchedPreset.id}`);
+        return { success: true, user: matchedPreset };
+      }
+
+      if (role === 'customer') {
+        const localUsers = JSON.parse(
+          localStorage.getItem('titikkunci_registered_users') || '[]'
+        );
+        const matchedLocal = localUsers.find(
+          (acc) => normalizeDigits(acc.phone_number) === cleanPhone
+        );
+        if (matchedLocal) {
+          setUser(matchedLocal);
+          setToken(`local_token_customer_${matchedLocal.id}`);
+          return { success: true, user: matchedLocal };
+        }
+      }
+
+      const message =
+        error.response?.data?.message ||
+        'Nomor telepon belum terdaftar untuk peran tersebut.';
       return { success: false, message };
     } finally {
       setLoading(false);
@@ -57,15 +151,39 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (fullName, phoneNumber) => {
     setLoading(true);
+    const cleanPhone = normalizeDigits(phoneNumber);
+
     try {
-      const response = await authAPI.register({ full_name: fullName, phone_number: phoneNumber });
+      const response = await authAPI.register({
+        full_name: fullName.trim(),
+        phone_number: cleanPhone,
+      });
       const { user: userData, token: jwtToken } = response.data;
       setUser(userData);
       setToken(jwtToken);
       return { success: true, user: userData };
     } catch (error) {
-      console.error('Register error:', error);
-      const message = error.response?.data?.message || 'Gagal mendaftar akun pelanggan.';
+      if (!error.response) {
+        const newLocalUser = {
+          id: Date.now(),
+          role: 'customer',
+          full_name: fullName.trim(),
+          phone_number: cleanPhone,
+        };
+        const existing = JSON.parse(
+          localStorage.getItem('titikkunci_registered_users') || '[]'
+        );
+        localStorage.setItem(
+          'titikkunci_registered_users',
+          JSON.stringify([...existing, newLocalUser])
+        );
+        setUser(newLocalUser);
+        setToken(`local_token_customer_${newLocalUser.id}`);
+        return { success: true, user: newLocalUser };
+      }
+
+      const message =
+        error.response?.data?.message || 'Gagal mendaftar akun pelanggan.';
       return { success: false, message };
     } finally {
       setLoading(false);
@@ -79,16 +197,19 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('titikkunci_token');
   };
 
-  const quickSwitch = (newRole, phone, name) => {
-    const updated = {
-      id: newRole === 'admin' ? 999 : newRole === 'mechanic' ? 1 : 1,
+  const quickSwitch = (newRole, phone, name, customId = null) => {
+    const resolvedId =
+      customId !== null ? Number(customId) : newRole === 'admin' ? 999 : 1;
+
+    const updated = sanitizeCachedUser({
+      id: resolvedId,
       role: newRole,
       full_name: name,
-      phone_number: phone,
+      phone_number: normalizeDigits(phone),
       status_active: newRole === 'mechanic' ? 'SIAGA' : undefined,
-    };
+    });
     setUser(updated);
-    setToken(`demo_token_${newRole}`);
+    setToken(`demo_token_${newRole}_${resolvedId}`);
   };
 
   return (
