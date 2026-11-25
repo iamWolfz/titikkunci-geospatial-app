@@ -171,6 +171,8 @@ const MASTER_STORES = [
     address: 'Jl. Raya Balunijuk (Depan Apotik Fikri)',
     lat: -2.064200,
     lng: 106.073000,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
   {
     id: 2,
@@ -178,6 +180,8 @@ const MASTER_STORES = [
     address: 'Jl. Raya Pangkalpinang - Sungailiat',
     lat: -2.098200,
     lng: 106.107800,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
   {
     id: 3,
@@ -185,6 +189,8 @@ const MASTER_STORES = [
     address: 'Jl. Masjid Jamik / Tamansari, Pusat Kota Pangkalpinang',
     lat: -2.126500,
     lng: 106.113500,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
   {
     id: 4,
@@ -192,11 +198,14 @@ const MASTER_STORES = [
     address: 'Jl. Depati Hamzah No.3A, Semabung Baru',
     lat: -2.138500,
     lng: 106.128000,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
 ];
 
 // State in-memory untuk sinkronisasi cepat saat MySQL tidak aktif
 let memoryMechanics = MASTER_MECHANICS.map((m) => ({ ...m }));
+let memoryStores = MASTER_STORES.map((s) => ({ ...s }));
 
 function calculateHaversineKm(lat1, lon1, lat2, lon2) {
   const R = 6371;
@@ -246,9 +255,23 @@ async function safeDbQuery(sql, params = []) {
   return null;
 }
 
+function normalizeMechanicRow(row) {
+  if (!row) return null;
+  return {
+    ...row,
+    id: row.id ?? row.mechanic_id,
+    name: row.name ?? row.full_name,
+    phone: row.phone ?? row.phone_number,
+    status: row.status ?? row.status_active,
+  };
+}
+
 function mergeMechanicsWithMaster(dbRows) {
   const dbMap = new Map(
-    (Array.isArray(dbRows) ? dbRows : []).map((r) => [Number(r.id), r])
+    (Array.isArray(dbRows) ? dbRows : [])
+      .map(normalizeMechanicRow)
+      .filter(Boolean)
+      .map((r) => [Number(r.id), r])
   );
   const memMap = new Map(memoryMechanics.map((m) => [Number(m.id), m]));
 
@@ -262,14 +285,40 @@ function mergeMechanicsWithMaster(dbRows) {
   });
 }
 
+function normalizeStoreRow(row) {
+  if (!row) return null;
+  const rawIsOpen = row.is_open;
+  return {
+    ...row,
+    id: row.id ?? row.store_id,
+    name: row.name ?? row.store_name,
+    is_open:
+      rawIsOpen === undefined || rawIsOpen === null
+        ? undefined
+        : rawIsOpen === true || rawIsOpen === 1,
+  };
+}
+
 function mergeStoresWithMaster(dbRows) {
-  if (!Array.isArray(dbRows) || dbRows.length === 0) {
-    return MASTER_STORES.map((s) => ({ ...s }));
-  }
-  const dbMap = new Map(dbRows.map((r) => [Number(r.id), r]));
+  const memMap = new Map(memoryStores.map((s) => [Number(s.id), s]));
+  const dbMap = new Map(
+    (Array.isArray(dbRows) ? dbRows : [])
+      .map(normalizeStoreRow)
+      .filter(Boolean)
+      .map((r) => [Number(r.id), r])
+  );
+
   return MASTER_STORES.map((master) => {
     const dbItem = dbMap.get(Number(master.id));
-    return dbItem ? { ...master, ...dbItem, name: master.name } : { ...master };
+    const memItem = memMap.get(Number(master.id));
+    const statusSource = dbItem?.is_open !== undefined ? dbItem : memItem;
+    return {
+      ...master,
+      is_open:
+        statusSource?.is_open !== undefined ? statusSource.is_open : master.is_open,
+      jam_operasional:
+        statusSource?.jam_operasional || master.jam_operasional,
+    };
   });
 }
 
@@ -279,13 +328,16 @@ function mergeStoresWithMaster(dbRows) {
 export const getInitialMapData = async (req, res) => {
   try {
     const dbMechs = await safeDbQuery('SELECT * FROM mechanics');
-    const dbStores = await safeDbQuery('SELECT * FROM sparepart_stores');
+    const dbStores = await safeDbQuery(
+      'SELECT store_id AS id, store_name AS name, is_open, jam_operasional FROM toko_sparepart'
+    );
 
     const mechanics = mergeMechanicsWithMaster(dbMechs);
     const stores = mergeStoresWithMaster(dbStores);
     const zones = MASTER_ZONES;
 
     memoryMechanics = mechanics.map((m) => ({ ...m }));
+    memoryStores = stores.map((s) => ({ ...s }));
 
     return res.status(200).json({
       success: true,
@@ -301,7 +353,7 @@ export const getInitialMapData = async (req, res) => {
       success: true,
       data: {
         mechanics: memoryMechanics,
-        stores: MASTER_STORES,
+        stores: memoryStores,
         zones: MASTER_ZONES,
       },
     });
@@ -446,12 +498,56 @@ export const updateMechanicStatus = async (req, res) => {
   }
 };
 
+// ============================================================================
+// PATCH /api/stores/:id/status
+// ============================================================================
+export const updateStoreStatus = async (req, res) => {
+  try {
+    const storeId = Number(req.params.id);
+    const rawIsOpen = req.body?.is_open;
+    if (!Number.isFinite(storeId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID toko tidak valid.',
+      });
+    }
+    if (typeof rawIsOpen !== 'boolean' && rawIsOpen !== 1 && rawIsOpen !== 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Field is_open wajib berupa boolean.',
+      });
+    }
+    const isOpen = rawIsOpen === true || rawIsOpen === 1;
+
+    memoryStores = memoryStores.map((s) =>
+      Number(s.id) === storeId ? { ...s, is_open: isOpen } : s
+    );
+
+    await safeDbQuery('UPDATE toko_sparepart SET is_open = ? WHERE store_id = ?', [
+      isOpen ? 1 : 0,
+      storeId,
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      store_id: storeId,
+      is_open: isOpen,
+    });
+  } catch (error) {
+    console.error('Error updateStoreStatus:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Gagal memperbarui status toko.',
+    });
+  }
+};
+
 // Alias kompatibilitas
 export const getInitialData = getInitialMapData;
 export const getZones = (req, res) =>
   res.status(200).json({ success: true, data: MASTER_ZONES });
 export const getStores = (req, res) =>
-  res.status(200).json({ success: true, data: MASTER_STORES });
+  res.status(200).json({ success: true, data: memoryStores });
 export const getMechanics = (req, res) =>
   res.status(200).json({ success: true, data: memoryMechanics });
 
@@ -461,6 +557,7 @@ export default {
   getNearestMechanics,
   checkGeofence,
   updateMechanicStatus,
+  updateStoreStatus,
   getZones,
   getStores,
   getMechanics,

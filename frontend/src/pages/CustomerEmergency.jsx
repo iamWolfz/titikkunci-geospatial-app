@@ -156,6 +156,8 @@ const FALLBACK_STORES = [
     address: 'Jl. Raya Balunijuk (Depan Apotik Fikri)',
     lat: -2.064200,
     lng: 106.073000,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
   {
     id: 2,
@@ -163,6 +165,8 @@ const FALLBACK_STORES = [
     address: 'Jl. Raya Pangkalpinang - Sungailiat',
     lat: -2.098200,
     lng: 106.107800,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
   {
     id: 3,
@@ -170,6 +174,8 @@ const FALLBACK_STORES = [
     address: 'Jl. Masjid Jamik / Tamansari, Pusat Kota Pangkalpinang',
     lat: -2.126500,
     lng: 106.113500,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
   {
     id: 4,
@@ -177,6 +183,8 @@ const FALLBACK_STORES = [
     address: 'Jl. Depati Hamzah No.3A, Semabung Baru',
     lat: -2.138500,
     lng: 106.128000,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
 ];
 
@@ -258,6 +266,31 @@ function formatWaNumber(rawPhone) {
   return '62' + digits;
 }
 
+function normalizeIndonesianPhone(rawPhone) {
+  return String(rawPhone || '').replace(/\D/g, '');
+}
+
+function isValidIndonesianPhone(rawPhone) {
+  const digits = normalizeIndonesianPhone(rawPhone);
+  return /^(08\d{8,11}|628\d{8,11})$/.test(digits);
+}
+
+function readCustomerIdentity() {
+  if (typeof window === 'undefined') return { name: '', phone: '' };
+  try {
+    const parsed = JSON.parse(localStorage.getItem('titikkunci_customer_identity') || 'null');
+    if (parsed && typeof parsed === 'object') {
+      return {
+        name: String(parsed.name || ''),
+        phone: String(parsed.phone || ''),
+      };
+    }
+  } catch (e) {
+    // abaikan data rusak
+  }
+  return { name: '', phone: '' };
+}
+
 export default function CustomerEmergency() {
   const { user } = useAuth();
 
@@ -276,6 +309,18 @@ export default function CustomerEmergency() {
   const [selectedIssueId, setSelectedIssueId] = useState('ban_bocor');
   const [selectedStoreId, setSelectedStoreId] = useState('');
   const [notes, setNotes] = useState('');
+
+  // Identitas pelanggan nyata (Guest-First) — tidak bergantung login
+  const initialIdentity = useMemo(() => {
+    const saved = readCustomerIdentity();
+    return {
+      name: saved.name || user?.full_name || '',
+      phone: saved.phone || user?.phone_number || '',
+    };
+  }, [user?.full_name, user?.phone_number]);
+
+  const [customerName, setCustomerName] = useState(initialIdentity.name);
+  const [customerPhone, setCustomerPhone] = useState(initialIdentity.phone);
 
   // State hasil optimasi rute jalan raya nyata (OSRM + bobot kepadatan & waktu)
   const [roadRouteResult, setRoadRouteResult] = useState(null);
@@ -302,7 +347,17 @@ export default function CustomerEmergency() {
           setStores(
             mapRes.data.data.stores.map((st) => {
               const meta = FALLBACK_STORES.find((f) => Number(f.id) === Number(st.id));
-              return { ...meta, ...st };
+              const isOpen =
+                st.is_open === undefined || st.is_open === null
+                  ? meta?.is_open !== false
+                  : st.is_open === true || st.is_open === 1;
+              return {
+                ...meta,
+                ...st,
+                is_open: isOpen,
+                jam_operasional:
+                  st.jam_operasional || meta?.jam_operasional || '08:00 - 20:00 WIB',
+              };
             })
           );
         }
@@ -399,13 +454,36 @@ export default function CustomerEmergency() {
       .sort((a, b) => a.distanceFromIncident - b.distanceFromIncident);
   }, [stores, incidentPoint]);
 
-  const selectedStore = useMemo(
-    () =>
-      selectedStoreId
-        ? storesWithDistance.find((s) => Number(s.id) === Number(selectedStoreId)) || null
-        : null,
-    [selectedStoreId, storesWithDistance]
-  );
+  const selectedStore = useMemo(() => {
+    if (!selectedStoreId) return null;
+    const match = storesWithDistance.find(
+      (s) => Number(s.id) === Number(selectedStoreId)
+    );
+    return match && match.is_open !== false ? match : null;
+  }, [selectedStoreId, storesWithDistance]);
+
+  // Simpan identitas pelanggan secara otomatis saat input valid (Guest-First)
+  useEffect(() => {
+    const name = customerName.trim();
+    const phone = normalizeIndonesianPhone(customerPhone);
+    if (name && isValidIndonesianPhone(phone)) {
+      try {
+        localStorage.setItem(
+          'titikkunci_customer_identity',
+          JSON.stringify({ name, phone })
+        );
+      } catch (e) {
+        // localStorage tidak tersedia — tetap lanjut dengan state
+      }
+    }
+  }, [customerName, customerPhone]);
+
+  // Lepaskan toko yang ditutup Admin saat order belum dikirim
+  useEffect(() => {
+    if (selectedStoreId && (!selectedStore || selectedStore.is_open === false)) {
+      setSelectedStoreId('');
+    }
+  }, [selectedStoreId, selectedStore]);
 
   const detectedZone = useMemo(() => {
     for (const z of GEOFENCE_ZONES) {
@@ -593,6 +671,9 @@ export default function CustomerEmergency() {
     selectedIssue,
   ]);
 
+  const isCustomerIdentityValid =
+    Boolean(customerName.trim()) && isValidIndonesianPhone(customerPhone);
+
   const buildWhatsAppUrl = (orderObj) => {
     const waPhone = formatWaNumber(orderObj.mechanic_phone);
     const mapsPin = `https://www.google.com/maps?q=${orderObj.incident_lat},${orderObj.incident_lng}`;
@@ -615,14 +696,20 @@ export default function CustomerEmergency() {
   // Kirim pesanan ke Shared Sync Engine + Buka WhatsApp Montir
   const handleDispatchOrder = async () => {
     if (submitting || activeOrder || isOutsideCoverage) return;
+    const cleanName = customerName.trim();
+    const cleanPhone = normalizeIndonesianPhone(customerPhone);
+    if (!cleanName || !isValidIndonesianPhone(cleanPhone)) {
+      setStatusBanner('Lengkapi Nama Pelanggan dan Nomor WhatsApp Aktif yang valid.');
+      return;
+    }
     setSubmitting(true);
     setStatusBanner('');
 
     const chosenMech = dispatchCalculation.mechanic;
     const payload = {
       user_id: user?.id || 1,
-      customer_name: user?.full_name || 'Rizky Pratama (Mahasiswa UBB)',
-      customer_phone: user?.phone_number || '081278901234',
+      customer_name: cleanName,
+      customer_phone: cleanPhone,
       mechanic_id: chosenMech.id,
       mechanic_name: chosenMech.name,
       mechanic_phone: chosenMech.phone,
@@ -1222,9 +1309,11 @@ export default function CustomerEmergency() {
                     >
                       <option value="">Tanpa Tambahan Onderdil (Langsung ke Lokasi)</option>
                       {storesWithDistance.map((st, idx) => (
-                        <option key={st.id} value={st.id}>
+                        <option key={st.id} value={st.id} disabled={st.is_open === false}>
                           {idx === 0 ? '★ Terdekat • ' : ''}
-                          {st.name} (~{st.distanceFromIncident.toFixed(2)} km)
+                          {st.name} — {st.is_open === false ? 'Tutup' : 'Buka'} (
+                          {st.jam_operasional || '08:00 - 20:00 WIB'}) (~
+                          {st.distanceFromIncident.toFixed(2)} km)
                         </option>
                       ))}
                     </select>
@@ -1280,6 +1369,39 @@ export default function CustomerEmergency() {
                     <span className="text-xs font-bold text-red-700 bg-red-50 px-2.5 py-1 rounded-full truncate max-w-[60%]">
                       {selectedIssue.label}
                     </span>
+                  </div>
+
+                  {/* Identitas Pelanggan — wajib, tersimpan otomatis */}
+                  <div className="space-y-2.5">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-slate-800">
+                        Nama Pelanggan <span className="text-red-600">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        placeholder="Contoh: Nabila Putri"
+                        maxLength={60}
+                        className="w-full px-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-slate-800">
+                        Nomor WhatsApp Aktif <span className="text-red-600">*</span>
+                      </label>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        placeholder="0812xxxx / 62812xxxx"
+                        className="w-full px-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500"
+                      />
+                      <p className="text-[11px] text-slate-500">
+                        Format Indonesia: diawali 08... atau 628..., minimal 10 digit. Nomor ini dipakai montir untuk konfirmasi.
+                      </p>
+                    </div>
                   </div>
 
                   {/* Input Patokan / Merk Motor */}
@@ -1385,28 +1507,31 @@ export default function CustomerEmergency() {
                     </div>
                   </div>
 
-                  {selectedStore && (
-                    <div className="p-3 rounded-2xl bg-blue-50/80 text-[11px] text-slate-700 flex items-start gap-2">
-                      <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                      <span>
-                        Estimasi biaya {selectedIssue.partName} ({selectedIssue.partPriceRange})
-                        dibayar terpisah sesuai nota resmi dari{' '}
-                        <strong className="text-slate-900">{selectedStore.name}</strong>.
-                      </span>
-                    </div>
-                  )}
+                  <div className="p-3 rounded-2xl bg-blue-50/80 text-[11px] text-slate-700 flex items-start gap-2">
+                    <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                    <span>
+                      Estimasi tarif hanya mencakup tarif dasar zona, jarak rute jalan, dan
+                      biaya jasa. Onderdil/biaya part fisik dibayar terpisah sesuai nota resmi
+                      toko rekanan
+                      {selectedStore
+                        ? ` (${selectedStore.name}: ${selectedIssue.partPriceRange}).`
+                        : '.'}
+                    </span>
+                  </div>
 
                   {/* Tombol Aksi Utama SOS (Terkunci jika di luar 4 zona layanan) */}
                   <button
                     type="button"
                     onClick={handleDispatchOrder}
-                    disabled={submitting || isOutsideCoverage}
+                    disabled={submitting || isOutsideCoverage || !isCustomerIdentityValid}
                     className="w-full py-4 px-4 rounded-2xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-extrabold text-sm tracking-wide shadow-lg shadow-red-600/20 flex items-center justify-center gap-2 transition-colors disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:shadow-none"
                   >
                     {submitting ? (
                       <span>Menghubungkan Montir Terdekat...</span>
                     ) : isOutsideCoverage ? (
                       <span>Titik di Luar 4 Zona Layanan</span>
+                    ) : !isCustomerIdentityValid ? (
+                      <span>Isi Nama &amp; WhatsApp Aktif</span>
                     ) : (
                       <>
                         <span>Panggil Mekanik &amp; Kirim WA</span>

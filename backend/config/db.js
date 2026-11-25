@@ -66,6 +66,8 @@ const inMemoryData = {
       address: 'Jl. Raya Sungailiat - Pangkalpinang, Selindung Baru',
       lat: -2.0952,
       lng: 106.1118,
+      is_open: true,
+      jam_operasional: '08:00 - 20:00 WIB',
     },
     {
       store_id: 2,
@@ -73,6 +75,8 @@ const inMemoryData = {
       address: 'Jl. Ahmad Yani, Pangkalpinang',
       lat: -2.122,
       lng: 106.1085,
+      is_open: true,
+      jam_operasional: '08:00 - 20:00 WIB',
     },
     {
       store_id: 3,
@@ -80,6 +84,17 @@ const inMemoryData = {
       address: 'Jl. Raya Balunijuk, Kec. Merawang',
       lat: -2.0851,
       lng: 106.0995,
+      is_open: true,
+      jam_operasional: '08:00 - 20:00 WIB',
+    },
+    {
+      store_id: 4,
+      store_name: 'Cahaya Jaya Motor Semabung',
+      address: 'Jl. Depati Hamzah No.3A, Semabung Baru',
+      lat: -2.1385,
+      lng: 106.1280,
+      is_open: true,
+      jam_operasional: '08:00 - 20:00 WIB',
     },
   ],
   zona_geofence: [
@@ -227,14 +242,21 @@ function executeInMemoryQuery(sql, params) {
     return [rows];
   }
 
-  // 2. Initial Map Data: toko_sparepart
+  // 2. Initial Map Data: toko_sparepart (plus lookup toko untuk rute multi-stop)
   if (normalized.includes('FROM toko_sparepart')) {
-    const rows = inMemoryData.toko_sparepart.map((s) => ({
+    let sourceStores = inMemoryData.toko_sparepart;
+    if (normalized.includes('WHERE store_id = ?')) {
+      const storeId = Number(params[0]);
+      sourceStores = sourceStores.filter((s) => Number(s.store_id) === storeId);
+    }
+    const rows = sourceStores.map((s) => ({
       store_id: s.store_id,
       store_name: s.store_name,
       address: s.address,
       lat: s.lat,
       lng: s.lng,
+      is_open: s.is_open,
+      jam_operasional: s.jam_operasional,
       location_geojson: JSON.stringify({ type: 'Point', coordinates: [s.lng, s.lat] }),
     }));
     return [rows];
@@ -311,19 +333,25 @@ function executeInMemoryQuery(sql, params) {
 
   // 6. Orders: INSERT INTO pesanan_darurat
   if (normalized.startsWith('INSERT INTO pesanan_darurat')) {
-    // params: [user_id, mechanic_id, store_id, incidentPointWkt, routeWkt, total_cost, issue_type]
+    // params: [user_id, mechanic_id, store_id, incidentPointWkt, routeWkt, total_cost,
+    //          customer_name, customer_phone, issue_type, notes]
     const userId = Number(params[0]);
     const mechanicId = Number(params[1]);
     const storeId = params[2] ? Number(params[2]) : null;
     const incidentPoint = parseWktPoint(params[3]) || { lat: -2.115, lng: 106.111 };
     const routePoints = parseWktLineString(params[4]);
     const totalCost = Number(params[5]) || 0;
-    const issueType = params[6] || 'Lainnya';
+    const customerName = params[6] || 'Pelanggan TitikKunci';
+    const customerPhone = params[7] || '';
+    const issueType = params[8] || 'Lainnya';
+    const notes = params[9] || '';
 
     const newOrderId = inMemoryData.pesanan_darurat.length + 1;
     const newOrder = {
       order_id: newOrderId,
       user_id: userId,
+      customer_name: customerName,
+      customer_phone: customerPhone,
       mechanic_id: mechanicId,
       store_id: storeId,
       incident_lat: incidentPoint.lat,
@@ -332,6 +360,7 @@ function executeInMemoryQuery(sql, params) {
       total_cost: totalCost,
       order_status: 'PENDING',
       issue_type: issueType,
+      notes,
       created_at: new Date().toISOString(),
     };
     inMemoryData.pesanan_darurat.unshift(newOrder);
@@ -370,10 +399,11 @@ function executeInMemoryQuery(sql, params) {
         store_id: o.store_id,
         total_cost: o.total_cost,
         order_status: o.order_status,
-        issue_type: o.issue_type,
         created_at: o.created_at,
-        customer_name: customer.full_name,
-        customer_phone: customer.phone_number,
+        customer_name: o.customer_name || customer.full_name,
+        customer_phone: o.customer_phone || customer.phone_number,
+        issue_type: o.issue_type || 'Lainnya',
+        notes: o.notes || '',
         mechanic_name: mechanic.full_name,
         mechanic_phone: mechanic.phone_number,
         store_name: store ? store.store_name : null,
@@ -408,6 +438,18 @@ function executeInMemoryQuery(sql, params) {
     return [{ affectedRows: 0 }];
   }
 
+  // 8b. Store Status Update
+  if (normalized.startsWith('UPDATE toko_sparepart SET is_open = ?')) {
+    const isOpen = params[0] === true || params[0] === 1;
+    const storeId = Number(params[1]);
+    const store = inMemoryData.toko_sparepart.find((s) => s.store_id === storeId);
+    if (store) {
+      store.is_open = isOpen;
+      return [{ affectedRows: 1 }];
+    }
+    return [{ affectedRows: 0 }];
+  }
+
   // 9. Mechanic Status Update
   if (normalized.startsWith('UPDATE mekanik SET status_active = ?')) {
     const status = params[0];
@@ -418,6 +460,45 @@ function executeInMemoryQuery(sql, params) {
       return [{ affectedRows: 1 }];
     }
     return [{ affectedRows: 0 }];
+  }
+
+  // 9b. Partner Registration: INSERT INTO mekanik
+  if (normalized.startsWith('INSERT INTO mekanik')) {
+    const fullName = params[0];
+    const phone = params[1] ? String(params[1]).replace(/\D/g, '') : '';
+    const point = parseWktPoint(params[2]) || { lat: -2.0645, lng: 106.0741 };
+    const newId =
+      inMemoryData.mekanik.reduce((max, m) => Math.max(max, Number(m.mechanic_id) || 0), 0) + 1;
+    inMemoryData.mekanik.push({
+      mechanic_id: newId,
+      full_name: fullName,
+      phone_number: phone,
+      status_active: 'SIAGA',
+      lat: point.lat,
+      lng: point.lng,
+      created_at: new Date().toISOString(),
+    });
+    return [{ insertId: newId, affectedRows: 1 }];
+  }
+
+  // 9c. Partner Registration: INSERT INTO toko_sparepart
+  if (normalized.startsWith('INSERT INTO toko_sparepart')) {
+    const storeName = params[0];
+    const address = params[1];
+    const point = parseWktPoint(params[2]) || { lat: -2.0982, lng: 106.1078 };
+    const hours = params[3] || '08:00 - 20:00 WIB';
+    const newId =
+      inMemoryData.toko_sparepart.reduce((max, s) => Math.max(max, Number(s.store_id) || 0), 0) + 1;
+    inMemoryData.toko_sparepart.push({
+      store_id: newId,
+      store_name: storeName,
+      address,
+      lat: point.lat,
+      lng: point.lng,
+      is_open: true,
+      jam_operasional: hours,
+    });
+    return [{ insertId: newId, affectedRows: 1 }];
   }
 
   // 10. Pelanggan by Phone / Register / Login
@@ -439,6 +520,18 @@ function executeInMemoryQuery(sql, params) {
     };
     inMemoryData.pelanggan.push(newCust);
     return [{ insertId: newId, affectedRows: 1 }];
+  }
+
+  // 11a. Mekanik by ID (posko awal rute jalan)
+  if (
+    normalized.includes('FROM mekanik WHERE mechanic_id = ?') ||
+    normalized.includes('FROM mekanik WHERE m.mechanic_id = ?')
+  ) {
+    const mechanicId = Number(params[params.length - 1]);
+    const match = inMemoryData.mekanik
+      .filter((m) => Number(m.mechanic_id) === mechanicId)
+      .map((m) => ({ lat: m.lat, lng: m.lng, ...m }));
+    return [match];
   }
 
   // 11. Mekanik by Phone

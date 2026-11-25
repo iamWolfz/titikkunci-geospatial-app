@@ -104,6 +104,8 @@ const DEFAULT_STORES = [
     address: 'Jl. Raya Balunijuk (Depan Apotik Fikri)',
     lat: -2.064200,
     lng: 106.073000,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
   {
     id: 2,
@@ -111,6 +113,8 @@ const DEFAULT_STORES = [
     address: 'Jl. Raya Pangkalpinang - Sungailiat',
     lat: -2.098200,
     lng: 106.107800,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
   {
     id: 3,
@@ -118,6 +122,8 @@ const DEFAULT_STORES = [
     address: 'Jl. Masjid Jamik / Tamansari, Pusat Kota Pangkalpinang',
     lat: -2.126500,
     lng: 106.113500,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
   {
     id: 4,
@@ -125,6 +131,8 @@ const DEFAULT_STORES = [
     address: 'Jl. Depati Hamzah No.3A, Semabung Baru',
     lat: -2.138500,
     lng: 106.128000,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
 ];
 
@@ -200,7 +208,12 @@ export function subscribeSharedSync(onSync, options = {}) {
  * Menggabungkan entitas master terbaru (seperti Zona 4, Pos Montir 6, Toko 4)
  * ke daftar lama tanpa menghilangkan status aktif (SIAGA/SIBUK) yang tersimpan.
  */
-function mergeEntitiesWithDefaults(savedList, defaultList, preserveStatus = false) {
+function mergeEntitiesWithDefaults(
+  savedList,
+  defaultList,
+  preserveStatus = false,
+  preserveStoreFields = false
+) {
   const savedMap = new Map(
     (Array.isArray(savedList) ? savedList : []).map((item) => [Number(item.id), item])
   );
@@ -217,6 +230,18 @@ function mergeEntitiesWithDefaults(savedList, defaultList, preserveStatus = fals
       lat: Number(defItem.lat),
       lng: Number(defItem.lng),
       ...(preserveStatus && existing.status ? { status: existing.status } : {}),
+      ...(preserveStoreFields
+        ? {
+            is_open:
+              existing.is_open !== undefined && existing.is_open !== null
+                ? Boolean(existing.is_open)
+                : defItem.is_open !== false,
+            jam_operasional:
+              existing.jam_operasional ||
+              defItem.jam_operasional ||
+              '08:00 - 20:00 WIB',
+          }
+        : {}),
     };
   });
 
@@ -262,7 +287,7 @@ function readLocalStores() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const synced = mergeEntitiesWithDefaults(parsed, DEFAULT_STORES, false);
+        const synced = mergeEntitiesWithDefaults(parsed, DEFAULT_STORES, false, true);
         if (synced.length !== parsed.length) {
           localStorage.setItem(STORAGE_STORES_KEY, JSON.stringify(synced));
         }
@@ -274,6 +299,11 @@ function readLocalStores() {
   }
   localStorage.setItem(STORAGE_STORES_KEY, JSON.stringify(DEFAULT_STORES));
   return [...DEFAULT_STORES];
+}
+
+function writeLocalStores(list) {
+  localStorage.setItem(STORAGE_STORES_KEY, JSON.stringify(list));
+  emitLocalSyncSignal(STORAGE_STORES_KEY);
 }
 
 function enrichOrderRecord(rawOrder) {
@@ -337,8 +367,8 @@ function enrichOrderRecord(rawOrder) {
     ...rawOrder,
     order_id: Number(rawOrder.order_id || rawOrder.id || Date.now()),
     user_id: Number(rawOrder.user_id || 1),
-    customer_name: rawOrder.customer_name || 'Rizky Pratama (Mahasiswa UBB)',
-    customer_phone: rawOrder.customer_phone || '081278901234',
+    customer_name: rawOrder.customer_name || 'Pelanggan TitikKunci',
+    customer_phone: rawOrder.customer_phone || '',
     mechanic_id: Number(rawOrder.mechanic_id || mech.id),
     mechanic_name: rawOrder.mechanic_name || mech.name,
     mechanic_phone: rawOrder.mechanic_phone || mech.phone,
@@ -419,10 +449,31 @@ export const mapAPI = {
               )
             : localMechs;
 
-        const backendStores = res.data.data.stores || [];
+        const backendStores = (res.data.data.stores || []).map((bs) => {
+          const meta = DEFAULT_STORES.find((d) => Number(d.id) === Number(bs.id));
+          const localMatch = localStores.find(
+            (ls) => Number(ls.id) === Number(bs.id)
+          );
+          const hasBackendStatus =
+            bs.is_open === true ||
+            bs.is_open === false ||
+            bs.is_open === 1 ||
+            bs.is_open === 0;
+          return {
+            ...bs,
+            is_open: hasBackendStatus
+              ? Boolean(bs.is_open)
+              : (localMatch?.is_open ?? meta?.is_open ?? true),
+            jam_operasional:
+              bs.jam_operasional ||
+              localMatch?.jam_operasional ||
+              meta?.jam_operasional ||
+              '08:00 - 20:00 WIB',
+          };
+        });
         const mergedStores =
           backendStores.length > 0
-            ? mergeEntitiesWithDefaults(backendStores, DEFAULT_STORES, false)
+            ? mergeEntitiesWithDefaults(backendStores, DEFAULT_STORES, false, true)
             : localStores;
 
         localStorage.setItem(STORAGE_MECHANICS_KEY, JSON.stringify(mergedMechs));
@@ -480,6 +531,29 @@ export const mapAPI = {
       },
     };
   },
+
+  updateStoreStatus: async (id, isOpen) => {
+    const targetId = Number(id);
+    const nextIsOpen = Boolean(isOpen);
+    const updatedList = readLocalStores().map((s) =>
+      Number(s.id) === targetId ? { ...s, is_open: nextIsOpen } : s
+    );
+    writeLocalStores(updatedList);
+
+    try {
+      await api.patch(`/stores/${targetId}/status`, { is_open: nextIsOpen });
+    } catch (err) {
+      // Backend offline / role bukan admin — status tetap tersimpan lokal
+    }
+
+    return {
+      data: {
+        success: true,
+        store_id: targetId,
+        is_open: nextIsOpen,
+      },
+    };
+  },
 };
 
 // ============================================================================
@@ -524,12 +598,12 @@ export const orderAPI = {
         orderData.customer_name ||
         backendOrder?.customer_name ||
         activeUser?.full_name ||
-        'Rizky Pratama (Mahasiswa UBB)',
+        'Pelanggan TitikKunci',
       customer_phone:
         orderData.customer_phone ||
         backendOrder?.customer_phone ||
         activeUser?.phone_number ||
-        '081278901234',
+        '',
       order_status: backendOrder?.order_status || 'PENDING',
       route_line: preservedRouteLine,
       route_legs: preservedRouteLegs,

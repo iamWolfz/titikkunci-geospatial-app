@@ -25,16 +25,28 @@ function AppContent() {
     return 'customer';
   });
 
+  // Role guard: Panel Mitra & Monitoring GIS hanya untuk peran yang sesuai
+  const requiredRole =
+    activePage === 'mechanic' ? 'mechanic' : activePage === 'admin' ? 'admin' : null;
+  const isAllowed = !requiredRole || user?.role === requiredRole;
+  const visiblePage = isAllowed ? activePage : 'login';
+
+  useEffect(() => {
+    if (requiredRole && !isAllowed) {
+      setActivePage('login');
+    }
+  }, [requiredRole, isAllowed]);
+
   // Sync active page with URL history
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    params.set('page', activePage);
+    params.set('page', visiblePage);
     const newRelativePathQuery = `${window.location.pathname}?${params.toString()}`;
     window.history.replaceState(null, '', newRelativePathQuery);
-  }, [activePage]);
+  }, [visiblePage]);
 
   const renderCurrentPage = () => {
-    switch (activePage) {
+    switch (visiblePage) {
       case 'customer':
         return <CustomerEmergency setActivePage={setActivePage} />;
       case 'mechanic':
@@ -51,7 +63,7 @@ function AppContent() {
   };
 
   return (
-    <Layout activePage={activePage} setActivePage={setActivePage}>
+    <Layout activePage={visiblePage} setActivePage={setActivePage}>
       {renderCurrentPage()}
     </Layout>
   );

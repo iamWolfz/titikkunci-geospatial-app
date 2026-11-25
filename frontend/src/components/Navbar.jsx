@@ -16,16 +16,6 @@ import {
 const DEMO_SWITCH_ACCOUNTS = [
   {
     id: 1,
-    role: 'customer',
-    phone: '081278901234',
-    name: 'Rizky Pratama (Mahasiswa UBB)',
-    shortLabel: 'Pelanggan (Rizky)',
-    tag: 'UBB',
-    lightTagClass: 'text-red-700 bg-red-50',
-    darkTagClass: 'text-rose-400 bg-rose-500/10',
-  },
-  {
-    id: 1,
     role: 'mechanic',
     phone: '081271829301',
     name: 'Pos Montir 1 - Balunijuk UBB (BSM)',
@@ -103,6 +93,8 @@ export default function Navbar({ activePage, setActivePage }) {
   const dropdownRef = useRef(null);
 
   const isOperationalMode = activePage === 'mechanic' || activePage === 'admin';
+  const isPartnerOrAdmin =
+    Boolean(user) && ['mechanic', 'shop', 'admin'].includes(user.role);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -121,18 +113,12 @@ export default function Navbar({ activePage, setActivePage }) {
       icon: Bike,
       badge: 'Mahasiswa / Warga',
     },
-    {
-      id: 'mechanic',
-      label: 'Panel Montir',
-      icon: Wrench,
-      badge: '6 Posko Siaga',
-    },
-    {
-      id: 'admin',
-      label: 'Monitoring GIS',
-      icon: Compass,
-      badge: 'Disposisi Pusat',
-    },
+    ...(user?.role === 'mechanic'
+      ? [{ id: 'mechanic', label: 'Panel Montir', icon: Wrench, badge: '6 Posko Siaga' }]
+      : []),
+    ...(user?.role === 'admin'
+      ? [{ id: 'admin', label: 'Monitoring GIS', icon: Compass, badge: 'Disposisi Pusat' }]
+      : []),
   ];
 
   const handleSwitchAccount = (acc) => {
@@ -362,7 +348,8 @@ export default function Navbar({ activePage, setActivePage }) {
                       </span>
                     </div>
 
-                    {/* Fast Demo Role Switcher */}
+                    {/* Fast Demo Role Switcher — hanya untuk Mitra/Admin */}
+                    {isPartnerOrAdmin && (
                     <div
                       className={`px-3 py-2 my-1 ${
                         isOperationalMode ? 'bg-slate-950/60' : 'bg-slate-50'
@@ -411,7 +398,9 @@ export default function Navbar({ activePage, setActivePage }) {
                       </div>
                     </div>
 
-                    {/* Akses Langsung Form Login & Daftar Akun Baru */}
+                    )}
+
+                    {/* Akses Langsung Panel Mitra & Pendaftaran Mitra */}
                     <div
                       className={`px-2 py-1 border-t space-y-0.5 ${
                         isOperationalMode ? 'border-slate-800' : 'border-slate-100'
@@ -430,7 +419,7 @@ export default function Navbar({ activePage, setActivePage }) {
                         }`}
                       >
                         <UserPlus className="w-3.5 h-3.5" />
-                        <span>Daftar Akun Pelanggan Baru</span>
+                        <span>Daftar Mitra</span>
                       </button>
                       <button
                         type="button"
@@ -445,7 +434,7 @@ export default function Navbar({ activePage, setActivePage }) {
                         }`}
                       >
                         <LogIn className="w-3.5 h-3.5" />
-                        <span>Halaman Login Manual</span>
+                        <span>Masuk Panel Mitra</span>
                       </button>
                       <button
                         type="button"
@@ -478,14 +467,14 @@ export default function Navbar({ activePage, setActivePage }) {
                       : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                   }`}
                 >
-                  <LogIn className="w-3.5 h-3.5" /> Masuk
+                  <LogIn className="w-3.5 h-3.5" /> Masuk Mitra
                 </button>
                 <button
                   type="button"
                   onClick={() => setActivePage('register')}
                   className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm"
                 >
-                  <UserPlus className="w-3.5 h-3.5" /> Daftar
+                  <UserPlus className="w-3.5 h-3.5" /> Daftar Mitra
                 </button>
               </div>
             )}
@@ -609,36 +598,38 @@ export default function Navbar({ activePage, setActivePage }) {
                       Logout
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActivePage('register');
-                        setMobileMenuOpen(false);
-                      }}
-                      className={`px-3 py-2.5 rounded-xl text-center text-xs font-semibold ${
-                        isOperationalMode
-                          ? 'bg-slate-900 text-emerald-400 border border-slate-800'
-                          : 'bg-emerald-50 text-emerald-700'
-                      }`}
-                    >
-                      Daftar Akun
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActivePage('login');
-                        setMobileMenuOpen(false);
-                      }}
-                      className={`px-3 py-2.5 rounded-xl text-center text-xs font-semibold ${
-                        isOperationalMode
-                          ? 'bg-slate-900 text-slate-200 border border-slate-800'
-                          : 'bg-slate-100 text-slate-700'
-                      }`}
-                    >
-                      Ganti Akun
-                    </button>
-                  </div>
+                  {isPartnerOrAdmin && (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActivePage('register');
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`px-3 py-2.5 rounded-xl text-center text-xs font-semibold ${
+                          isOperationalMode
+                            ? 'bg-slate-900 text-emerald-400 border border-slate-800'
+                            : 'bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        Daftar Mitra
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActivePage('login');
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`px-3 py-2.5 rounded-xl text-center text-xs font-semibold ${
+                          isOperationalMode
+                            ? 'bg-slate-900 text-slate-200 border border-slate-800'
+                            : 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        Ganti Akun
+                      </button>
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="grid grid-cols-2 gap-2 pt-1">
@@ -654,7 +645,7 @@ export default function Navbar({ activePage, setActivePage }) {
                         : 'bg-slate-100 text-slate-800'
                     }`}
                   >
-                    Masuk
+                    Masuk Mitra
                   </button>
                   <button
                     type="button"
@@ -664,10 +655,39 @@ export default function Navbar({ activePage, setActivePage }) {
                     }}
                     className="px-3 py-2.5 rounded-xl bg-red-600 text-center text-xs font-semibold text-white"
                   >
-                    Daftar
+                    Daftar Mitra
                   </button>
                 </div>
               )}
+
+              <p
+                className={`pt-2 text-[11px] ${
+                  isOperationalMode ? 'text-slate-400' : 'text-slate-500'
+                }`}
+              >
+                Mitra Bengkel &amp; Toko?{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePage('login');
+                    setMobileMenuOpen(false);
+                  }}
+                  className="font-bold underline text-emerald-600"
+                >
+                  Masuk ke Panel Mitra
+                </button>
+                {' | '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePage('register');
+                    setMobileMenuOpen(false);
+                  }}
+                  className="font-bold underline text-emerald-600"
+                >
+                  Daftar Mitra
+                </button>
+              </p>
             </div>
           </div>
         )}

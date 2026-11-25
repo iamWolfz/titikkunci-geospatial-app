@@ -485,17 +485,17 @@ export default function MechanicDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Dark Tactical Navigation Map (7 Cols) */}
         <div className="lg:col-span-7 space-y-2.5">
-          <div className="flex items-center justify-between px-1 text-xs">
-            <div className="flex items-center gap-2 font-bold text-slate-200">
-              <Navigation className="w-4 h-4 text-rose-400" />
-              <span>Rute Jalan Posko ke Titik Kerusakan</span>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs">
+            <div className="flex min-w-0 items-center gap-2 font-bold text-slate-200">
+              <Navigation className="w-4 h-4 shrink-0 text-rose-400" />
+              <span className="truncate">Rute Jalan Posko ke Titik Kerusakan</span>
             </div>
             {displayedOrder ? (
-              <span className="font-mono text-[11px] font-bold text-emerald-400">
+              <span className="font-mono text-[11px] font-bold text-emerald-400 shrink-0 whitespace-nowrap">
                 Order #{displayedOrder.order_id} • {displayedOrder.order_status}
               </span>
             ) : (
-              <span className="font-mono text-[11px] text-slate-400">
+              <span className="font-mono text-[11px] text-slate-400 shrink-0 whitespace-nowrap">
                 Mode Standby • Menunggu Panggilan
               </span>
             )}

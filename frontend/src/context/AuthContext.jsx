@@ -80,15 +80,14 @@ export const AuthProvider = ({ children }) => {
         const parsed = JSON.parse(saved);
         return sanitizeCachedUser(parsed);
       } catch (e) {
-        return PRESET_ACCOUNTS.customer[0];
+        return null;
       }
     }
-    return PRESET_ACCOUNTS.customer[0];
+    // Guest-First: pelanggan publik tidak di-auto-login sebagai akun demo
+    return null;
   });
 
-  const [token, setToken] = useState(
-    () => localStorage.getItem('titikkunci_token') || 'demo_token_init'
-  );
+  const [token, setToken] = useState(() => localStorage.getItem('titikkunci_token') || null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -149,14 +148,17 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const register = async (fullName, phoneNumber) => {
+  const register = async (fullName, phoneNumber, partnerType = 'mechanic', location = {}) => {
     setLoading(true);
     const cleanPhone = normalizeDigits(phoneNumber);
+    const role = partnerType === 'shop' ? 'shop' : 'mechanic';
 
     try {
       const response = await authAPI.register({
         full_name: fullName.trim(),
         phone_number: cleanPhone,
+        partner_type: partnerType,
+        location,
       });
       const { user: userData, token: jwtToken } = response.data;
       setUser(userData);
@@ -166,9 +168,13 @@ export const AuthProvider = ({ children }) => {
       if (!error.response) {
         const newLocalUser = {
           id: Date.now(),
-          role: 'customer',
+          role,
           full_name: fullName.trim(),
           phone_number: cleanPhone,
+          address: location.address || '',
+          lat: location.lat,
+          lng: location.lng,
+          status_active: role === 'mechanic' ? 'SIAGA' : undefined,
         };
         const existing = JSON.parse(
           localStorage.getItem('titikkunci_registered_users') || '[]'
@@ -178,17 +184,19 @@ export const AuthProvider = ({ children }) => {
           JSON.stringify([...existing, newLocalUser])
         );
         setUser(newLocalUser);
-        setToken(`local_token_customer_${newLocalUser.id}`);
+        setToken(`local_token_${role}_${newLocalUser.id}`);
         return { success: true, user: newLocalUser };
       }
 
       const message =
-        error.response?.data?.message || 'Gagal mendaftar akun pelanggan.';
+        error.response?.data?.message || 'Gagal mendaftar akun mitra.';
       return { success: false, message };
     } finally {
       setLoading(false);
     }
   };
+
+  const hasRole = (...roles) => Boolean(user && roles.includes(user.role));
 
   const logout = () => {
     setUser(null);
@@ -197,7 +205,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('titikkunci_token');
   };
 
-  const quickSwitch = (newRole, phone, name, customId = null) => {
+  const quickSwitch = async (newRole, phone, name, customId = null) => {
     const resolvedId =
       customId !== null ? Number(customId) : newRole === 'admin' ? 999 : 1;
 
@@ -210,6 +218,20 @@ export const AuthProvider = ({ children }) => {
     });
     setUser(updated);
     setToken(`demo_token_${newRole}_${resolvedId}`);
+
+    // Saat backend aktif, tukar token demo dengan JWT asli agar aksi Admin
+    // (mis. toggle status toko) tetap tersimpan di database.
+    try {
+      const response = await authAPI.login({
+        phone_number: normalizeDigits(phone),
+        role: newRole,
+      });
+      if (response.data?.token) {
+        setToken(response.data.token);
+      }
+    } catch (e) {
+      // Backend offline — token demo lokal tetap dipakai.
+    }
   };
 
   return (
@@ -222,6 +244,7 @@ export const AuthProvider = ({ children }) => {
         register,
         logout,
         quickSwitch,
+        hasRole,
         isAuthenticated: !!user,
       }}
     >

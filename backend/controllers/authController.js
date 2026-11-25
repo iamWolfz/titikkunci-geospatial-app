@@ -1,69 +1,100 @@
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import pool from '../config/db.js';
+import { formatWktPoint } from '../utils/spatial.js';
 
 dotenv.config();
 const JWT_SECRET = process.env.JWT_SECRET || 'titikkunci_super_secret_jwt_key_2026_pangkalpinang_balunijuk';
 
 /**
- * Register a new customer (Pelanggan / Mahasiswa)
+ * Register a new partner (Mitra Montir/Bengkel atau Mitra Toko Sparepart)
  * POST /api/auth/register
  */
-export const registerCustomer = async (req, res) => {
+export const registerPartner = async (req, res) => {
   try {
-    const { full_name, phone_number } = req.body;
+    const { full_name, phone_number, partner_type = 'mechanic', location = {} } = req.body;
 
     if (!full_name || !phone_number) {
       return res.status(400).json({
         success: false,
-        message: 'Nama lengkap dan nomor telepon wajib diisi.',
+        message: 'Nama lengkap dan nomor WhatsApp wajib diisi.',
       });
     }
 
-    const cleanPhone = phone_number.trim();
-    const cleanName = full_name.trim();
-
-    // Check if phone number already registered
-    const [existing] = await pool.query('SELECT * FROM pelanggan WHERE phone_number = ?', [cleanPhone]);
-    if (existing && existing.length > 0) {
-      return res.status(409).json({
+    const cleanPhone = String(phone_number).replace(/\D/g, '');
+    if (!/^(08\d{8,11}|628\d{8,11})$/.test(cleanPhone)) {
+      return res.status(400).json({
         success: false,
-        message: 'Nomor telepon sudah terdaftar. Silakan gunakan nomor lain atau login langsung.',
+        message: 'Nomor WhatsApp harus diawali 08... / 628... dan minimal 10 digit.',
       });
     }
 
-    // Insert new customer
-    const [result] = await pool.query(
-      'INSERT INTO pelanggan (full_name, phone_number) VALUES (?, ?)',
-      [cleanName, cleanPhone]
-    );
+    const cleanName = String(full_name).trim();
+    const isShop = partner_type === 'shop';
+    const role = isShop ? 'shop' : 'mechanic';
+    const defaultLat = isShop ? -2.098200 : -2.064500;
+    const defaultLng = isShop ? 106.107800 : 106.074100;
+    const lat = Number(location?.lat);
+    const lng = Number(location?.lng);
+    const finalLat = isFinite(lat) ? lat : defaultLat;
+    const finalLng = isFinite(lng) ? lng : defaultLng;
+    const pointWkt = formatWktPoint(finalLat, finalLng);
+    const address = String(location?.address || '').trim() || 'Pangkalpinang - Bangka';
 
-    const newUserId = result.insertId;
+    if (!isShop) {
+      const [existing] = await pool.query(
+        'SELECT * FROM mekanik WHERE phone_number = ?',
+        [cleanPhone]
+      );
+      if (existing && existing.length > 0) {
+        return res.status(409).json({
+          success: false,
+          message: 'Nomor telepon sudah terdaftar sebagai mitra montir.',
+        });
+      }
 
-    const token = jwt.sign(
-      {
-        id: newUserId,
-        role: 'customer',
+      const [result] = await pool.query(
+        `INSERT INTO mekanik (full_name, phone_number, status_active, current_location)
+         VALUES (?, ?, 'SIAGA', ST_GeomFromText(?, 4326))`,
+        [cleanName, cleanPhone, pointWkt]
+      );
+      const tokenUser = {
+        id: result.insertId,
+        role,
         full_name: cleanName,
         phone_number: cleanPhone,
-      },
-      JWT_SECRET,
-      { expiresIn: '7d' }
-    );
+        status_active: 'SIAGA',
+      };
+      const token = jwt.sign(tokenUser, JWT_SECRET, { expiresIn: '7d' });
+      return res.status(201).json({
+        success: true,
+        message: 'Registrasi mitra montir berhasil.',
+        token,
+        user: tokenUser,
+      });
+    }
 
+    const [result] = await pool.query(
+      `INSERT INTO toko_sparepart (store_name, address, location, is_open, jam_operasional)
+       VALUES (?, ?, ST_GeomFromText(?, 4326), 1, ?)`,
+      [cleanName, address, pointWkt, '08:00 - 20:00 WIB']
+    );
+    const tokenUser = {
+      id: result.insertId,
+      role,
+      full_name: cleanName,
+      phone_number: cleanPhone,
+      address,
+    };
+    const token = jwt.sign(tokenUser, JWT_SECRET, { expiresIn: '7d' });
     return res.status(201).json({
       success: true,
-      message: 'Registrasi pelanggan TitikKunci berhasil.',
+      message: 'Registrasi mitra toko sparepart berhasil.',
       token,
-      user: {
-        id: newUserId,
-        role: 'customer',
-        full_name: cleanName,
-        phone_number: cleanPhone,
-      },
+      user: tokenUser,
     });
   } catch (error) {
-    console.error('Error registering customer:', error);
+    console.error('Error registering partner:', error);
     return res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan sistem saat mendaftar.',
@@ -71,6 +102,9 @@ export const registerCustomer = async (req, res) => {
     });
   }
 };
+
+// Alias kompatibilitas untuk endpoint lama
+export const registerCustomer = registerPartner;
 
 /**
  * Login user (Customer, Mechanic, or Admin)
@@ -197,6 +231,7 @@ export const getProfile = async (req, res) => {
 };
 
 export default {
+  registerPartner,
   registerCustomer,
   login,
   getProfile,

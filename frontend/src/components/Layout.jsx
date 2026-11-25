@@ -43,6 +43,24 @@ export default function Layout({ children, activePage, setActivePage }) {
               Siaga 24 Jam
             </span>
           </div>
+          <div className="mt-2 text-[11px] text-slate-500">
+            Mitra Bengkel &amp; Toko?{' '}
+            <button
+              type="button"
+              onClick={() => setActivePage('login')}
+              className="font-bold text-emerald-700 underline"
+            >
+              Masuk ke Panel Mitra
+            </button>
+            {' | '}
+            <button
+              type="button"
+              onClick={() => setActivePage('register')}
+              className="font-bold text-emerald-700 underline"
+            >
+              Daftar Mitra
+            </button>
+          </div>
         </footer>
       )}
 
@@ -178,6 +196,36 @@ export default function Layout({ children, activePage, setActivePage }) {
                 <li>• Leaflet Interactive GIS Engine</li>
               </ul>
             </div>
+          </div>
+
+          <div
+            className={`border-t pt-4 mb-2 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] ${
+              isOperationalMode
+                ? 'border-slate-800/80 text-slate-400'
+                : 'border-slate-200/80 text-slate-600'
+            }`}
+          >
+            <span>Mitra Bengkel &amp; Toko?</span>
+            <span className="flex items-center gap-3 font-semibold">
+              <button
+                type="button"
+                onClick={() => setActivePage('login')}
+                className={`underline ${
+                  isOperationalMode ? 'text-emerald-400' : 'text-emerald-700'
+                }`}
+              >
+                Masuk ke Panel Mitra
+              </button>
+              <button
+                type="button"
+                onClick={() => setActivePage('register')}
+                className={`underline ${
+                  isOperationalMode ? 'text-emerald-400' : 'text-emerald-700'
+                }`}
+              >
+                Daftar Mitra
+              </button>
+            </span>
           </div>
 
           <div

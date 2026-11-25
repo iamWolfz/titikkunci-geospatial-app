@@ -14,6 +14,8 @@ export const createOrder = async (req, res) => {
       store_id = null,
       incident_lat,
       incident_lng,
+      customer_name,
+      customer_phone,
       issue_type = 'Lainnya',
       notes = '',
       total_cost,
@@ -23,6 +25,15 @@ export const createOrder = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Data pesanan tidak lengkap: user_id, mechanic_id, dan titik koordinat insiden wajib diisi.',
+      });
+    }
+
+    const cleanCustomerName = String(customer_name || '').trim();
+    const cleanCustomerPhone = String(customer_phone || '').replace(/\D/g, '');
+    if (!cleanCustomerName || !/^(08\d{8,11}|628\d{8,11})$/.test(cleanCustomerPhone)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Nama pelanggan dan Nomor WhatsApp aktif (08... / 628..., min. 10 digit) wajib diisi.',
       });
     }
 
@@ -67,12 +78,25 @@ export const createOrder = async (req, res) => {
     const [result] = await pool.query(
       `
       INSERT INTO pesanan_darurat (
-        user_id, mechanic_id, store_id, incident_location, route_line, total_cost, order_status
+        user_id, mechanic_id, store_id, incident_location, route_line, total_cost,
+        customer_name, customer_phone, issue_type, notes, order_status
       ) VALUES (
-        ?, ?, ?, ST_GeomFromText(?, 4326), ST_GeomFromText(?, 4326), ?, 'PENDING'
+        ?, ?, ?, ST_GeomFromText(?, 4326), ST_GeomFromText(?, 4326), ?,
+        ?, ?, ?, ?, 'PENDING'
       )
     `,
-      [user_id, mechanic_id, store_id, incidentPointWkt, routeLineWkt, numericCost, issue_type]
+      [
+        user_id,
+        mechanic_id,
+        store_id,
+        incidentPointWkt,
+        routeLineWkt,
+        numericCost,
+        cleanCustomerName,
+        cleanCustomerPhone,
+        issue_type,
+        notes,
+      ]
     );
 
     const newOrderId = result.insertId;
@@ -83,9 +107,12 @@ export const createOrder = async (req, res) => {
       order: {
         order_id: newOrderId,
         user_id,
+        customer_name: cleanCustomerName,
+        customer_phone: cleanCustomerPhone,
         mechanic_id,
         store_id,
         issue_type,
+        notes,
         total_cost: numericCost,
         order_status: 'PENDING',
         incident_location: { lat: numLat, lng: numLng },
@@ -114,7 +141,9 @@ export const getAllOrders = async (req, res) => {
       SELECT 
         p.order_id, p.user_id, p.mechanic_id, p.store_id,
         p.total_cost, p.order_status, p.created_at,
-        u.full_name AS customer_name, u.phone_number AS customer_phone,
+        p.issue_type, p.notes,
+        COALESCE(p.customer_name, u.full_name) AS customer_name,
+        COALESCE(p.customer_phone, u.phone_number) AS customer_phone,
         m.full_name AS mechanic_name, m.phone_number AS mechanic_phone,
         s.store_name,
         ST_X(p.incident_location) AS incident_lat,
@@ -153,6 +182,8 @@ export const getAllOrders = async (req, res) => {
         mechanic_phone: o.mechanic_phone,
         store_id: o.store_id,
         store_name: o.store_name,
+        issue_type: o.issue_type || 'Lainnya',
+        notes: o.notes || '',
         total_cost: Number(o.total_cost),
         order_status: o.order_status,
         incident_location: {
@@ -192,7 +223,9 @@ export const getOrderById = async (req, res) => {
       SELECT 
         p.order_id, p.user_id, p.mechanic_id, p.store_id,
         p.total_cost, p.order_status, p.created_at,
-        u.full_name AS customer_name, u.phone_number AS customer_phone,
+        p.issue_type, p.notes,
+        COALESCE(p.customer_name, u.full_name) AS customer_name,
+        COALESCE(p.customer_phone, u.phone_number) AS customer_phone,
         m.full_name AS mechanic_name, m.phone_number AS mechanic_phone,
         s.store_name,
         ST_X(p.incident_location) AS incident_lat,
@@ -241,6 +274,8 @@ export const getOrderById = async (req, res) => {
         mechanic_phone: o.mechanic_phone,
         store_id: o.store_id,
         store_name: o.store_name,
+        issue_type: o.issue_type || 'Lainnya',
+        notes: o.notes || '',
         total_cost: Number(o.total_cost),
         order_status: o.order_status,
         incident_location: {

@@ -4,13 +4,6 @@ import { Wrench, ArrowRight, Phone, CheckCircle, AlertCircle, UserCheck } from '
 
 const QUICK_ACCOUNTS = [
   {
-    name: 'Rizky Pratama (Mahasiswa UBB)',
-    desc: 'Pelanggan • 0812-7890-1234',
-    phone: '081278901234',
-    role: 'customer',
-    badgeClass: 'bg-red-50 text-red-700',
-  },
-  {
     name: 'Pos Montir 1 - Balunijuk UBB (BSM)',
     desc: 'Montir Zona 1 • 0812-7182-9301',
     phone: '081271829301',
@@ -48,18 +41,16 @@ const QUICK_ACCOUNTS = [
 ];
 
 export default function Login({ setActivePage }) {
-  const { login, loading } = useAuth();
-  const [phoneNumber, setPhoneNumber] = useState('081278901234');
-  const [role, setRole] = useState('customer');
+  const { login, loading, quickSwitch } = useAuth();
+  const [phoneNumber, setPhoneNumber] = useState('081271829301');
+  const [role, setRole] = useState('mechanic');
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
   const handleRoleTabChange = (selectedRole) => {
     setRole(selectedRole);
     setErrorMessage('');
-    if (selectedRole === 'customer') {
-      setPhoneNumber('081278901234');
-    } else if (selectedRole === 'mechanic') {
+    if (selectedRole === 'mechanic') {
       setPhoneNumber('081271829301');
     } else {
       setPhoneNumber('081100001111');
@@ -115,19 +106,8 @@ export default function Login({ setActivePage }) {
           </p>
         </div>
 
-        {/* Role Toggle Selector */}
-        <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-2xl mb-6">
-          <button
-            type="button"
-            onClick={() => handleRoleTabChange('customer')}
-            className={`py-2.5 px-1 text-xs font-bold rounded-xl transition-colors ${
-              role === 'customer'
-                ? 'bg-red-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Pelanggan
-          </button>
+        {/* Role Toggle Selector — khusus Mitra & Admin GIS */}
+        <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-2xl mb-6">
           <button
             type="button"
             onClick={() => handleRoleTabChange('mechanic')}
@@ -180,15 +160,13 @@ export default function Login({ setActivePage }) {
                 type="tel"
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
-                placeholder="Contoh: 081278901234"
+                placeholder="Contoh: 081271829301"
                 className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
                 required
               />
             </div>
             <p className="text-[11px] text-slate-500 mt-1.5">
-              {role === 'customer'
-                ? 'Gunakan nomor WhatsApp aktif untuk koordinasi dengan montir darurat.'
-                : role === 'mechanic'
+              {role === 'mechanic'
                 ? 'Nomor pos montir terdaftar di koridor Balunijuk - Pangkalpinang.'
                 : 'Akun operator pusat monitoring spasial TitikKunci.'}
             </p>
@@ -209,6 +187,36 @@ export default function Login({ setActivePage }) {
             )}
           </button>
         </form>
+
+        {/* Simulasi Demo Cepat — 1 klik langsung masuk sesuai peran */}
+        <div className="mt-6 pt-5 border-t border-slate-100">
+          <p className="text-[11px] font-bold uppercase text-slate-500 tracking-wider mb-3 flex items-center justify-center gap-1.5">
+            <UserCheck className="w-3.5 h-3.5 text-slate-400" />
+            <span>Simulasi Demo Cepat</span>
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                quickSwitch('mechanic', '081271829301', 'Pos Montir 1 - Balunijuk UBB (BSM)', 1);
+                setActivePage('mechanic');
+              }}
+              className="px-3 py-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold transition-colors"
+            >
+              Masuk sebagai Demo Montir
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                quickSwitch('admin', '081100001111', 'Admin Dispatch GIS Bangka', 999);
+                setActivePage('admin');
+              }}
+              className="px-3 py-3 rounded-2xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-xs font-bold transition-colors"
+            >
+              Masuk sebagai Demo Admin
+            </button>
+          </div>
+        </div>
 
         {/* Quick Demo Credentials */}
         <div className="mt-6 pt-5 border-t border-slate-100">
@@ -244,13 +252,13 @@ export default function Login({ setActivePage }) {
 
         {/* Link to Register */}
         <div className="mt-5 text-center text-xs text-slate-600">
-          Belum punya akun pelanggan?{' '}
+          Belum punya akun mitra?{' '}
           <button
             type="button"
             onClick={() => setActivePage('register')}
             className="text-red-600 hover:text-red-700 font-bold underline transition-colors"
           >
-            Daftar Pelanggan Baru
+            Daftar Mitra Bengkel/Toko
           </button>
         </div>
       </div>

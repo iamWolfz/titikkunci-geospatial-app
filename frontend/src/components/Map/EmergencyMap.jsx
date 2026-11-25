@@ -68,7 +68,15 @@ function createCustomIcon(type, status = '') {
       badgeHtml = `<span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white shadow-sm"></span>`;
     }
   } else if (type === 'store') {
-    bgClass = 'bg-blue-600 border-white';
+    const isClosed = status === 'TUTUP' || status === false || status === 0;
+    bgClass = isClosed
+      ? 'bg-slate-500 border-slate-200 opacity-80'
+      : 'bg-blue-600 border-white';
+    if (isClosed) {
+      badgeHtml = `
+        <span class="absolute -top-1 -right-2 bg-slate-800 text-white rounded-full px-1 py-0.5 text-[8px] font-black leading-tight border border-white shadow-sm whitespace-nowrap">TUTUP</span>
+      `;
+    }
     svgContent = `
       <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"></path>
@@ -242,10 +250,10 @@ const DEFAULT_MECHANICS = [
 ];
 
 const DEFAULT_STORES = [
-  { id: 1, name: 'Toko Sparepart Balunijuk (Ko Afong)', lat: -2.064200, lng: 106.073000, address: 'Jl. Raya Balunijuk (Depan Apotik Fikri)' },
-  { id: 2, name: 'Honda Babel Partshop Selindung', lat: -2.098200, lng: 106.107800, address: 'Jl. Raya Pangkalpinang - Sungailiat' },
-  { id: 3, name: 'Sumber Jaya Motor (Onderdil Pusat Kota)', lat: -2.126500, lng: 106.113500, address: 'Jl. Masjid Jamik / Tamansari, Pusat Kota Pangkalpinang' },
-  { id: 4, name: 'Cahaya Jaya Motor Semabung', lat: -2.138500, lng: 106.128000, address: 'Jl. Depati Hamzah No.3A, Semabung Baru' },
+  { id: 1, name: 'Toko Sparepart Balunijuk (Ko Afong)', lat: -2.064200, lng: 106.073000, address: 'Jl. Raya Balunijuk (Depan Apotik Fikri)', is_open: true, jam_operasional: '08:00 - 20:00 WIB' },
+  { id: 2, name: 'Honda Babel Partshop Selindung', lat: -2.098200, lng: 106.107800, address: 'Jl. Raya Pangkalpinang - Sungailiat', is_open: true, jam_operasional: '08:00 - 20:00 WIB' },
+  { id: 3, name: 'Sumber Jaya Motor (Onderdil Pusat Kota)', lat: -2.126500, lng: 106.113500, address: 'Jl. Masjid Jamik / Tamansari, Pusat Kota Pangkalpinang', is_open: true, jam_operasional: '08:00 - 20:00 WIB' },
+  { id: 4, name: 'Cahaya Jaya Motor Semabung', lat: -2.138500, lng: 106.128000, address: 'Jl. Depati Hamzah No.3A, Semabung Baru', is_open: true, jam_operasional: '08:00 - 20:00 WIB' },
 ];
 
 export default function EmergencyMap({
@@ -487,16 +495,24 @@ export default function EmergencyMap({
 
       const storeName = store.name || store.nama || 'Toko Sparepart';
       const storeAddress = store.address || store.alamat || 'Pangkalpinang - Balunijuk';
+      const storeIsOpen = store.is_open === undefined || store.is_open === null
+        ? true
+        : store.is_open === true || store.is_open === 1;
+      const storeHours = store.jam_operasional || '08:00 - 20:00 WIB';
 
       const marker = L.marker([lat, lng], {
-        icon: createCustomIcon('store'),
+        icon: createCustomIcon('store', storeIsOpen ? 'BUKA' : 'TUTUP'),
       });
 
       marker.bindPopup(
         `
         <div class="p-1.5 font-sans max-w-xs">
-          <div class="font-bold text-blue-700 text-xs mb-1">${storeName}</div>
+          <div class="flex items-center gap-1.5 mb-1">
+            <span class="font-bold ${storeIsOpen ? 'text-blue-700' : 'text-slate-600'} text-xs">${storeName}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[9px] font-black ${storeIsOpen ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-700'}">${storeIsOpen ? 'BUKA' : 'TUTUP'}</span>
+          </div>
           <p class="text-[11px] text-slate-600 leading-relaxed">${storeAddress}</p>
+          <p class="text-[10px] text-slate-500 mt-1">Jam operasional: ${storeHours}</p>
         </div>
         `,
         POPUP_OPTIONS
@@ -1199,7 +1215,10 @@ export default function EmergencyMap({
             <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-emerald-600" /> Montir
           </span>
           <span className="flex items-center gap-1 font-medium">
-            <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-blue-600" /> Toko
+            <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-blue-600" /> Toko Buka
+          </span>
+          <span className="flex items-center gap-1 font-medium">
+            <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-slate-500" /> Toko Tutup
           </span>
 
           <span className={isDark ? 'text-slate-700' : 'text-slate-300'}>|</span>

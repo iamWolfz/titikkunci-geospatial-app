@@ -4,7 +4,9 @@ import {
   getNearestMechanics,
   checkGeofence,
   updateMechanicStatus,
+  updateStoreStatus,
 } from '../controllers/geospatialController.js';
+import { authenticateJWT, requireRole } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
@@ -15,5 +17,13 @@ router.post('/emergency/check-geofence', checkGeofence);
 
 // Mechanic status toggle
 router.patch('/mechanics/:id/status', updateMechanicStatus);
+
+// Store status toggle (Admin GIS only)
+router.patch(
+  '/stores/:id/status',
+  authenticateJWT,
+  requireRole('admin'),
+  updateStoreStatus
+);
 
 export default router;

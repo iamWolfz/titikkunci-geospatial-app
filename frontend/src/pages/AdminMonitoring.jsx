@@ -148,6 +148,8 @@ const FALLBACK_STORES = [
     address: 'Jl. Raya Balunijuk (Depan Apotik Fikri)',
     lat: -2.064200,
     lng: 106.073000,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
   {
     id: 2,
@@ -155,6 +157,8 @@ const FALLBACK_STORES = [
     address: 'Jl. Raya Pangkalpinang - Sungailiat',
     lat: -2.098200,
     lng: 106.107800,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
   {
     id: 3,
@@ -162,6 +166,8 @@ const FALLBACK_STORES = [
     address: 'Jl. Masjid Jamik / Tamansari, Pusat Kota Pangkalpinang',
     lat: -2.126500,
     lng: 106.113500,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
   {
     id: 4,
@@ -169,6 +175,8 @@ const FALLBACK_STORES = [
     address: 'Jl. Depati Hamzah No.3A, Semabung Baru',
     lat: -2.138500,
     lng: 106.128000,
+    is_open: true,
+    jam_operasional: '08:00 - 20:00 WIB',
   },
 ];
 
@@ -204,7 +212,17 @@ export default function AdminMonitoring() {
           setStores(
             mapRes.data.data.stores.map((s) => {
               const meta = FALLBACK_STORES.find((f) => Number(f.id) === Number(s.id));
-              return { ...meta, ...s };
+              const isOpen =
+                s.is_open === undefined || s.is_open === null
+                  ? meta?.is_open !== false
+                  : s.is_open === true || s.is_open === 1;
+              return {
+                ...meta,
+                ...s,
+                is_open: isOpen,
+                jam_operasional:
+                  s.jam_operasional || meta?.jam_operasional || '08:00 - 20:00 WIB',
+              };
             })
           );
         }
@@ -289,6 +307,13 @@ export default function AdminMonitoring() {
 
     await mapAPI.updateMechanicStatus(mech.id, nextStatus);
     setStatusBanner(`Status ${mech.name} diubah menjadi ${nextStatus}.`);
+    await loadMonitoringData(true);
+  };
+
+  const handleToggleStoreStatus = async (st) => {
+    const nextIsOpen = st.is_open === false;
+    await mapAPI.updateStoreStatus(st.id, nextIsOpen);
+    setStatusBanner(`Toko ${st.name} kini ${nextIsOpen ? 'BUKA' : 'TUTUP'}.`);
     await loadMonitoringData(true);
   };
 
@@ -597,18 +622,43 @@ export default function AdminMonitoring() {
 
           {/* Daftar 4 Toko Sparepart Motor */}
           <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl p-5 shadow-lg space-y-3.5">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
-              <Store className="w-4 h-4 text-sky-400" />
-              <span>Toko Sparepart Rekanan ({stores.length})</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
+                <Store className="w-4 h-4 text-sky-400" />
+                <span>Toko Sparepart Rekanan ({stores.length})</span>
+              </div>
+              <span className="text-[10px] text-slate-400">
+                Buka {stores.filter((st) => st.is_open !== false).length}/{stores.length}
+              </span>
             </div>
 
             <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-              {stores.map((st) => (
-                <div key={st.id} className="p-3 rounded-2xl bg-slate-950/60 text-xs">
-                  <div className="font-bold text-slate-100">{st.name}</div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">{st.address}</div>
-                </div>
-              ))}
+              {stores.map((st) => {
+                const isOpen = st.is_open !== false;
+                return (
+                  <div key={st.id} className="p-3 rounded-2xl bg-slate-950/60 flex items-center justify-between gap-2.5 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-100 truncate">{st.name}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5 truncate">{st.address}</div>
+                      <div className="text-[10px] text-slate-500 mt-0.5">
+                        {st.jam_operasional || '08:00 - 20:00 WIB'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStoreStatus(st)}
+                      className={`px-3 py-1.5 rounded-xl text-[10px] font-extrabold uppercase shrink-0 transition-colors ${
+                        isOpen
+                          ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                          : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                      }`}
+                      title="Klik untuk membuka / menutup toko"
+                    >
+                      {isOpen ? 'Buka' : 'Tutup'}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
