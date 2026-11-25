@@ -12,6 +12,16 @@ import {
 
 dotenv.config();
 
+// Seed lama memakai [lat, lng]; entitas baru memakai {lat, lng}.
+// Seluruh konversi WKT/GeoJSON disatukan ke urutan (longitude, latitude).
+function normalizeRoutePoints(points) {
+  return (Array.isArray(points) ? points : []).map((point) =>
+    Array.isArray(point)
+      ? { lat: Number(point[0]), lng: Number(point[1]) }
+      : { lat: Number(point.lat), lng: Number(point.lng) }
+  );
+}
+
 const dbConfig = {
   host: process.env.DB_HOST || 'localhost',
   user: process.env.DB_USER || 'root',
@@ -334,7 +344,8 @@ function executeInMemoryQuery(sql, params) {
   // 6. Orders: INSERT INTO pesanan_darurat
   if (normalized.startsWith('INSERT INTO pesanan_darurat')) {
     // params: [user_id, mechanic_id, store_id, incidentPointWkt, routeWkt, total_cost,
-    //          customer_name, customer_phone, issue_type, notes]
+    //          customer_name, customer_phone, issue_type, notes,
+    //          total_km, eta_minutes, route_legs]
     const userId = Number(params[0]);
     const mechanicId = Number(params[1]);
     const storeId = params[2] ? Number(params[2]) : null;
@@ -345,6 +356,16 @@ function executeInMemoryQuery(sql, params) {
     const customerPhone = params[7] || '';
     const issueType = params[8] || 'Lainnya';
     const notes = params[9] || '';
+    const totalKm = params[10] === null || params[10] === undefined ? null : Number(params[10]);
+    const etaMinutes = params[11] === null || params[11] === undefined ? null : Number(params[11]);
+    let routeLegs = null;
+    if (params[12]) {
+      try {
+        routeLegs = typeof params[12] === 'string' ? JSON.parse(params[12]) : params[12];
+      } catch (error) {
+        routeLegs = null;
+      }
+    }
 
     const newOrderId = inMemoryData.pesanan_darurat.length + 1;
     const newOrder = {
@@ -356,12 +377,20 @@ function executeInMemoryQuery(sql, params) {
       store_id: storeId,
       incident_lat: incidentPoint.lat,
       incident_lng: incidentPoint.lng,
-      route_points: routePoints.length > 0 ? routePoints : [[incidentPoint.lat, incidentPoint.lng]],
+      route_points: routePoints.length > 0 ? routePoints : [
+        { lng: incidentPoint.lng, lat: incidentPoint.lat },
+      ],
       total_cost: totalCost,
+      total_km: totalKm,
+      eta_minutes: etaMinutes,
+      route_legs: routeLegs,
+      route_revision: 0,
+      waypoint_source: 'customer',
       order_status: 'PENDING',
       issue_type: issueType,
       notes,
       created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     };
     inMemoryData.pesanan_darurat.unshift(newOrder);
 
@@ -391,15 +420,22 @@ function executeInMemoryQuery(sql, params) {
       const customer = inMemoryData.pelanggan.find((p) => p.user_id === o.user_id) || { full_name: 'Pelanggan', phone_number: '-' };
       const mechanic = inMemoryData.mekanik.find((m) => m.mechanic_id === o.mechanic_id) || { full_name: 'Mekanik', phone_number: '-' };
       const store = o.store_id ? inMemoryData.toko_sparepart.find((s) => s.store_id === o.store_id) : null;
+      const normalizedPoints = normalizeRoutePoints(o.route_points);
 
       return {
         order_id: o.order_id,
         user_id: o.user_id,
         mechanic_id: o.mechanic_id,
-        store_id: o.store_id,
+        store_id: o.store_id ? Number(o.store_id) : null,
         total_cost: o.total_cost,
+        total_km: o.total_km === undefined ? null : o.total_km,
+        eta_minutes: o.eta_minutes === undefined ? null : o.eta_minutes,
+        route_legs: o.route_legs || null,
+        route_revision: Number(o.route_revision || 0),
+        waypoint_source: o.waypoint_source || 'customer',
         order_status: o.order_status,
         created_at: o.created_at,
+        updated_at: o.updated_at || o.created_at,
         customer_name: o.customer_name || customer.full_name,
         customer_phone: o.customer_phone || customer.phone_number,
         issue_type: o.issue_type || 'Lainnya',
@@ -407,14 +443,15 @@ function executeInMemoryQuery(sql, params) {
         mechanic_name: mechanic.full_name,
         mechanic_phone: mechanic.phone_number,
         store_name: store ? store.store_name : null,
+        store_is_open: store ? store.is_open : undefined,
         incident_lat: o.incident_lat,
         incident_lng: o.incident_lng,
         incident_geojson: JSON.stringify({ type: 'Point', coordinates: [o.incident_lng, o.incident_lat] }),
         route_geojson: JSON.stringify({
           type: 'LineString',
-          coordinates: o.route_points.map((pt) => [pt[1], pt[0]]),
+          coordinates: normalizedPoints.map((pt) => [pt.lng, pt.lat]),
         }),
-        route_wkt: formatWktLineString(o.route_points),
+        route_wkt: formatWktLineString(normalizedPoints),
       };
     });
 
@@ -436,6 +473,30 @@ function executeInMemoryQuery(sql, params) {
       return [{ affectedRows: 1 }];
     }
     return [{ affectedRows: 0 }];
+  }
+
+  // 8a. Waypoint Update (Montir): store_id = NULL dipertahankan untuk stok posko
+  if (normalized.startsWith('UPDATE pesanan_darurat SET store_id = ?')) {
+    const storeId = params[0] ? Number(params[0]) : null;
+    const routeWkt = params[1];
+    const orderId = Number(params[params.length - 1]);
+    const order = inMemoryData.pesanan_darurat.find((o) => o.order_id === orderId);
+    if (!order) return [{ affectedRows: 0 }];
+
+    order.store_id = storeId;
+    order.route_points = parseWktLineString(routeWkt);
+    order.total_km = params[2] === null || params[2] === undefined ? null : Number(params[2]);
+    order.eta_minutes = params[3] === null || params[3] === undefined ? null : Number(params[3]);
+    try {
+      order.route_legs = typeof params[4] === 'string' ? JSON.parse(params[4]) : params[4];
+    } catch (error) {
+      order.route_legs = null;
+    }
+    order.total_cost = Number(params[5]);
+    order.route_revision = Number(params[6]);
+    order.waypoint_source = 'mechanic';
+    order.updated_at = new Date().toISOString();
+    return [{ affectedRows: 1 }];
   }
 
   // 8b. Store Status Update

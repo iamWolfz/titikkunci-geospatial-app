@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { findOptimalDispatchRoute } from './routingEngine.js';
 
 // Base Axios instance pointing to the Express backend
 const api = axios.create({
@@ -135,6 +136,24 @@ const DEFAULT_STORES = [
     jam_operasional: '08:00 - 20:00 WIB',
   },
 ];
+
+// Fallback tarif saat backend offline dan montir mengubah waypoint secara lokal.
+// Selaras dengan GEOFENCE_ZONES di CustomerEmergency.jsx & ISSUE_OPTIONS.
+const LOCAL_ZONE_RATES = [
+  { key: 'Zona 1', base_rate: 10000, rate_per_km: 3000 },
+  { key: 'Zona 2', base_rate: 13000, rate_per_km: 3200 },
+  { key: 'Zona 3', base_rate: 15000, rate_per_km: 3500 },
+  { key: 'Zona 4', base_rate: 17000, rate_per_km: 3800 },
+  { key: 'Luar', base_rate: 20000, rate_per_km: 4000 },
+];
+
+const LOCAL_ISSUE_FEES = {
+  'Ban Bocor / Kempes': 25000,
+  'Kelistrikan / Aki Mati': 30000,
+  'Rantai / Rem Rusak': 30000,
+  'Mesin Mogok / Busi': 40000,
+  'Mogok Parah (Jasa Stut)': 50000,
+};
 
 function emitLocalSyncSignal(changedKey) {
   if (typeof window === 'undefined') return;
@@ -386,6 +405,10 @@ function enrichOrderRecord(rawOrder) {
       rawOrder.eta_minutes !== undefined ? Number(rawOrder.eta_minutes) : null,
     traffic_label: rawOrder.traffic_label || null,
     is_road_snapped: Boolean(rawOrder.is_road_snapped),
+    zone_name: rawOrder.zone_name || null,
+    route_revision: Number(rawOrder.route_revision || 0),
+    waypoint_source: rawOrder.waypoint_source || 'customer',
+    waypoint_label: rawOrder.waypoint_label || null,
     order_status: rawOrder.order_status || 'PENDING',
     route_line: builtRoute,
     route_legs: builtRouteLegs,
@@ -639,18 +662,47 @@ export const orderAPI = {
       ) {
         const enrichedBackend = res.data.orders.map((bo) => {
           const existingLocal = localMap.get(Number(bo.order_id || bo.id));
+          const backendRevision = Number(bo.route_revision || 0);
+          const localRevision = Number(existingLocal?.route_revision || 0);
+          // Backend adalah source of truth. Snapshot lokal hanya dipakai bila
+          // revisinya lebih baru (mis. waypoint diubah saat backend offline).
+          const localIsNewer = localRevision > backendRevision;
+          const routeSource = localIsNewer ? existingLocal : bo;
+
           return enrichOrderRecord({
+            ...(existingLocal || {}),
             ...bo,
             route_line:
-              existingLocal?.route_line?.length > 2
-                ? existingLocal.route_line
-                : bo.route_line,
-            route_legs: existingLocal?.route_legs || bo.route_legs,
-            total_km: existingLocal?.total_km ?? bo.total_km,
-            eta_minutes: existingLocal?.eta_minutes ?? bo.eta_minutes,
-            traffic_label: existingLocal?.traffic_label || bo.traffic_label,
-            is_road_snapped:
-              existingLocal?.is_road_snapped || bo.is_road_snapped,
+              Array.isArray(routeSource?.route_line) && routeSource.route_line.length >= 2
+                ? routeSource.route_line
+                : existingLocal?.route_line,
+            route_legs: routeSource?.route_legs || bo.route_legs || existingLocal?.route_legs,
+            total_km:
+              routeSource?.total_km !== undefined && routeSource?.total_km !== null
+                ? routeSource.total_km
+                : bo.total_km ?? existingLocal?.total_km,
+            eta_minutes:
+              routeSource?.eta_minutes !== undefined && routeSource?.eta_minutes !== null
+                ? routeSource.eta_minutes
+                : bo.eta_minutes ?? existingLocal?.eta_minutes,
+            store_id:
+              routeSource?.store_id !== undefined && routeSource?.store_id !== null
+                ? Number(routeSource.store_id)
+                : null,
+            store_name: routeSource?.store_name || null,
+            total_cost:
+              routeSource?.total_cost !== undefined && routeSource?.total_cost !== null
+                ? routeSource.total_cost
+                : bo.total_cost ?? existingLocal?.total_cost,
+            zone_name: bo.zone_name || existingLocal?.zone_name || null,
+            route_revision: Math.max(backendRevision, localRevision),
+            waypoint_source:
+              (localIsNewer ? existingLocal?.waypoint_source : bo.waypoint_source) ||
+              existingLocal?.waypoint_source ||
+              'customer',
+            traffic_label: bo.traffic_label || existingLocal?.traffic_label,
+            is_road_snapped: bo.is_road_snapped || existingLocal?.is_road_snapped,
+            updated_at: bo.updated_at || existingLocal?.updated_at,
           });
         });
 
@@ -685,13 +737,26 @@ export const orderAPI = {
 
   getOrderById: async (id) => {
     const targetId = Number(id);
+    let backendError = null;
+    try {
+      const res = await api.get(`/orders/${targetId}`);
+      if (res.data?.success && res.data.order) {
+        return {
+          data: { success: true, order: enrichOrderRecord(res.data.order) },
+        };
+      }
+    } catch (err) {
+      backendError = err;
+    }
+
     const localMatch = readLocalOrders().find(
       (o) => Number(o.order_id) === targetId
     );
     if (localMatch) {
       return { data: { success: true, order: localMatch } };
     }
-    return api.get(`/orders/${targetId}`);
+    if (backendError) throw backendError;
+    return { data: { success: false, order: null } };
   },
 
   updateOrderStatus: async (id, status) => {
@@ -744,6 +809,129 @@ export const orderAPI = {
         order_status: status,
       },
     };
+  },
+
+  /**
+   * Ubah titik singgah toko oleh montir.
+   * store_id = null -> stok posko, rute langsung; sebaliknya rute multi-stop.
+   */
+  updateWaypoint: async (id, payload = {}) => {
+    const targetId = Number(id);
+    const usePoskoStock =
+      payload.store_id === null ||
+      payload.store_id === undefined ||
+      payload.store_id === '';
+    const cleanStoreId = usePoskoStock ? null : Number(payload.store_id);
+    if (!usePoskoStock && !Number.isFinite(cleanStoreId)) {
+      return { data: { success: false, message: 'ID toko tidak valid.' } };
+    }
+
+    let backendOrder = null;
+    try {
+      // OSRM server-side bisa memakan waktu hingga ~4 detik per segmen
+      const res = await api.patch(
+        `/orders/${targetId}/waypoint`,
+        {
+          store_id: cleanStoreId,
+          store_name: cleanStoreId ? payload.store_name || null : null,
+          store_address: cleanStoreId ? payload.store_address || null : null,
+        },
+        { timeout: 8000 }
+      );
+      if (res.data?.success && res.data.order) backendOrder = res.data.order;
+    } catch (err) {
+      // Backend offline / otorisasi ditolak -> hitung ulang secara lokal
+    }
+
+    const target = readLocalOrders().find(
+      (o) => Number(o.order_id) === targetId
+    );
+    let routeSnapshot = {};
+
+    if (backendOrder) {
+      if (Array.isArray(backendOrder.route_line)) {
+        routeSnapshot.route_line = backendOrder.route_line;
+      }
+      if (backendOrder.route_legs) routeSnapshot.route_legs = backendOrder.route_legs;
+      if (backendOrder.total_km !== undefined) routeSnapshot.total_km = backendOrder.total_km;
+      if (backendOrder.eta_minutes !== undefined) {
+        routeSnapshot.eta_minutes = backendOrder.eta_minutes;
+      }
+      if (backendOrder.total_cost !== undefined) {
+        routeSnapshot.total_cost = backendOrder.total_cost;
+      }
+      if (backendOrder.zone_name) routeSnapshot.zone_name = backendOrder.zone_name;
+      if (backendOrder.traffic_label) {
+        routeSnapshot.traffic_label = backendOrder.traffic_label;
+      }
+      if (backendOrder.is_road_snapped !== undefined) {
+        routeSnapshot.is_road_snapped = backendOrder.is_road_snapped;
+      }
+    } else if (target) {
+      const mechanicPool = readLocalMechanics();
+      const mechanic = mechanicPool.find(
+        (m) => Number(m.id) === Number(target.mechanic_id)
+      ) || mechanicPool[0];
+      const store = cleanStoreId
+        ? readLocalStores().find((s) => Number(s.id) === cleanStoreId)
+        : null;
+
+      try {
+        const optimal = await findOptimalDispatchRoute({
+          mechanics: mechanic ? [mechanic] : [],
+          incidentPoint: {
+            lat: Number(target.incident_lat),
+            lng: Number(target.incident_lng),
+          },
+          selectedStore: store,
+        });
+        const zone =
+          LOCAL_ZONE_RATES.find((z) =>
+            String(target.zone_name || '').includes(z.key)
+          ) || LOCAL_ZONE_RATES[LOCAL_ZONE_RATES.length - 1];
+        const distanceCost = Math.round(Number(optimal.totalKm) * zone.rate_per_km);
+
+        routeSnapshot = {
+          route_line: optimal.routeLine,
+          route_legs: optimal.routeLegs,
+          total_km: optimal.totalKm,
+          eta_minutes: optimal.etaMinutes,
+          total_cost:
+            zone.base_rate + distanceCost + (LOCAL_ISSUE_FEES[target.issue_type] || 0),
+          traffic_label: optimal.trafficLabel,
+          is_road_snapped: optimal.isRoadSnapped,
+        };
+      } catch (err) {
+        // Pertahankan rute lama bila OSRM dan fallback lokal sama-sama gagal
+      }
+    }
+
+    // Saat backend merespons, revisinya yang dipakai agar snapshot lokal tidak
+    // terus menganggap dirinya lebih baru dari data server.
+    const nextRevision = backendOrder
+      ? Number(backendOrder.route_revision || 0)
+      : Math.max(Number(target?.route_revision || 0) + 1, 1);
+
+    const updatedOrders = readLocalOrders().map((order) => {
+      if (Number(order.order_id) !== targetId) return order;
+      return enrichOrderRecord({
+        ...order,
+        ...routeSnapshot,
+        store_id: cleanStoreId,
+        store_name: cleanStoreId ? payload.store_name || null : null,
+        store_address: cleanStoreId ? payload.store_address || null : null,
+        route_revision: nextRevision,
+        waypoint_source: backendOrder ? 'mechanic' : 'local',
+        updated_at: new Date().toISOString(),
+      });
+    });
+
+    writeLocalOrders(updatedOrders);
+    const updated = updatedOrders.find(
+      (o) => Number(o.order_id) === targetId
+    ) || null;
+
+    return { data: { success: true, order: updated } };
   },
 };
 

@@ -421,21 +421,23 @@ export default function Navbar({ activePage, setActivePage }) {
                         <UserPlus className="w-3.5 h-3.5" />
                         <span>Daftar Mitra</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUserDropdownOpen(false);
-                          setActivePage('login');
-                        }}
-                        className={`w-full text-left px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-2 transition-colors ${
-                          isOperationalMode
-                            ? 'hover:bg-slate-800 text-slate-300'
-                            : 'hover:bg-slate-50 text-slate-700'
-                        }`}
-                      >
-                        <LogIn className="w-3.5 h-3.5" />
-                        <span>Masuk Panel Mitra</span>
-                      </button>
+                      {!isPartnerOrAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUserDropdownOpen(false);
+                            setActivePage('login');
+                          }}
+                          className={`w-full text-left px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-2 transition-colors ${
+                            isOperationalMode
+                              ? 'hover:bg-slate-800 text-slate-300'
+                              : 'hover:bg-slate-50 text-slate-700'
+                          }`}
+                        >
+                          <LogIn className="w-3.5 h-3.5" />
+                          <span>Masuk Panel Mitra</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
@@ -660,34 +662,36 @@ export default function Navbar({ activePage, setActivePage }) {
                 </div>
               )}
 
-              <p
-                className={`pt-2 text-[11px] ${
-                  isOperationalMode ? 'text-slate-400' : 'text-slate-500'
-                }`}
-              >
-                Mitra Bengkel &amp; Toko?{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActivePage('login');
-                    setMobileMenuOpen(false);
-                  }}
-                  className="font-bold underline text-emerald-600"
+              {!isPartnerOrAdmin && (
+                <p
+                  className={`pt-2 text-[11px] ${
+                    isOperationalMode ? 'text-slate-400' : 'text-slate-500'
+                  }`}
                 >
-                  Masuk ke Panel Mitra
-                </button>
-                {' | '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActivePage('register');
-                    setMobileMenuOpen(false);
-                  }}
-                  className="font-bold underline text-emerald-600"
-                >
-                  Daftar Mitra
-                </button>
-              </p>
+                  Mitra Bengkel &amp; Toko?{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePage('login');
+                      setMobileMenuOpen(false);
+                    }}
+                    className="font-bold underline text-emerald-600"
+                  >
+                    Masuk ke Panel Mitra
+                  </button>
+                  {' | '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePage('register');
+                      setMobileMenuOpen(false);
+                    }}
+                    className="font-bold underline text-emerald-600"
+                  >
+                    Daftar Mitra
+                  </button>
+                </p>
+              )}
             </div>
           </div>
         )}

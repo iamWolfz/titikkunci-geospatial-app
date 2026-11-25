@@ -35,7 +35,7 @@ function buildClosedWktPolygon(coords) {
 }
 
 // Master 4 Zona Geofence dengan titik simpul perbatasan bersama (tanpa celah)
-const MASTER_ZONES = [
+export const MASTER_ZONES = [
   {
     id: 1,
     name: 'Zona 1 - Kampus UBB & Balunijuk',

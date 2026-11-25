@@ -275,6 +275,15 @@ function isValidIndonesianPhone(rawPhone) {
   return /^(08\d{8,11}|628\d{8,11})$/.test(digits);
 }
 
+function routeSignatureOf(order) {
+  if (!order) return '';
+  return [
+    order.store_id || 'posko',
+    Number(order.total_km || 0).toFixed(2),
+    Number(order.total_cost || 0),
+  ].join('|');
+}
+
 function readCustomerIdentity() {
   if (typeof window === 'undefined') return { name: '', phone: '' };
   try {
@@ -310,14 +319,15 @@ export default function CustomerEmergency() {
   const [selectedStoreId, setSelectedStoreId] = useState('');
   const [notes, setNotes] = useState('');
 
-  // Identitas pelanggan nyata (Guest-First) — tidak bergantung login
+  // Guest-First: field selalu kosong kecuali identitas pernah disimpan di perangkat ini.
+  // Identitas akun demo (Rizky Pratama / 081278901234) tidak boleh mengisi form otomatis.
   const initialIdentity = useMemo(() => {
     const saved = readCustomerIdentity();
     return {
-      name: saved.name || user?.full_name || '',
-      phone: saved.phone || user?.phone_number || '',
+      name: saved.name || '',
+      phone: saved.phone || '',
     };
-  }, [user?.full_name, user?.phone_number]);
+  }, []);
 
   const [customerName, setCustomerName] = useState(initialIdentity.name);
   const [customerPhone, setCustomerPhone] = useState(initialIdentity.phone);
@@ -329,8 +339,11 @@ export default function CustomerEmergency() {
   const [activeOrder, setActiveOrder] = useState(null);
   const [statusBanner, setStatusBanner] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [waypointNotice, setWaypointNotice] = useState(null);
 
   const lastActiveOrderRef = useRef(null);
+  const lastRouteRevisionRef = useRef(0);
+  const lastRouteSignatureRef = useRef('');
 
   const syncMapAndActiveOrder = useCallback(async () => {
     try {
@@ -376,9 +389,40 @@ export default function CustomerEmergency() {
         const prevOrder = lastActiveOrderRef.current;
 
         if (ongoingOrder) {
-          if (
-            prevOrder &&
-            Number(prevOrder.order_id) === Number(ongoingOrder.order_id) &&
+          const nextRevision = Number(ongoingOrder.route_revision || 0);
+          const nextSignature = routeSignatureOf(ongoingOrder);
+          const sameOrder =
+            prevOrder && Number(prevOrder.order_id) === Number(ongoingOrder.order_id);
+
+          if (!sameOrder) {
+            setWaypointNotice(null);
+            lastRouteRevisionRef.current = 0;
+            lastRouteSignatureRef.current = '';
+          }
+          const prevSignature =
+            lastRouteSignatureRef.current || routeSignatureOf(prevOrder);
+          const waypointChanged =
+            sameOrder &&
+            (nextRevision > Number(prevOrder.route_revision || 0) ||
+              (prevSignature !== nextSignature &&
+                ['mechanic', 'local'].includes(ongoingOrder.waypoint_source)));
+
+          if (waypointChanged) {
+            const poskoMode = !ongoingOrder.store_id;
+            const latestCost = Number(ongoingOrder.total_cost || 0);
+            setWaypointNotice({
+              poskoMode,
+              storeName: ongoingOrder.store_name || null,
+              totalCost: latestCost,
+              totalKm: Number(ongoingOrder.total_km || 0),
+            });
+            setStatusBanner(
+              poskoMode
+                ? `Rute diperbarui montir: menggunakan stok posko tanpa singgah toko. Total terbaru Rp ${latestCost.toLocaleString('id-ID')}.`
+                : `Rute diperbarui montir: singgah ${ongoingOrder.store_name}. Total terbaru Rp ${latestCost.toLocaleString('id-ID')}.`
+            );
+          } else if (
+            sameOrder &&
             prevOrder.order_status === 'PENDING' &&
             ongoingOrder.order_status === 'PROSES'
           ) {
@@ -387,6 +431,8 @@ export default function CustomerEmergency() {
             );
           }
 
+          lastRouteRevisionRef.current = nextRevision;
+          lastRouteSignatureRef.current = nextSignature;
           lastActiveOrderRef.current = ongoingOrder;
           setActiveOrder(ongoingOrder);
 
@@ -407,6 +453,9 @@ export default function CustomerEmergency() {
               );
             }
             lastActiveOrderRef.current = null;
+            setWaypointNotice(null);
+            lastRouteRevisionRef.current = 0;
+            lastRouteSignatureRef.current = '';
             setFormStep(1);
           }
           setActiveOrder(null);
@@ -419,9 +468,13 @@ export default function CustomerEmergency() {
 
   useEffect(() => {
     syncMapAndActiveOrder();
-    const unsubscribe = subscribeSharedSync(() => {
-      syncMapAndActiveOrder();
-    });
+    // Polling ringan: waypoint/tarif bisa berubah dari panel montir tanpa storage event.
+    const unsubscribe = subscribeSharedSync(
+      () => {
+        syncMapAndActiveOrder();
+      },
+      { pollIntervalMs: 8000 }
+    );
     return unsubscribe;
   }, [syncMapAndActiveOrder]);
 
@@ -1019,6 +1072,39 @@ export default function CustomerEmergency() {
                 </button>
               </div>
 
+              {/* Transparansi perubahan rute/tarif oleh montir (mode daylight) */}
+              {waypointNotice && (
+                <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-sky-900 text-xs flex items-start gap-2">
+                  <Route className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <div className="font-bold">
+                      {waypointNotice.poskoMode
+                        ? 'Montir memakai stok posko'
+                        : `Montir mengubah rute ke ${waypointNotice.storeName || 'toko rekanan'}`}
+                    </div>
+                    <div className="text-[11px] text-sky-800 mt-0.5">
+                      {waypointNotice.poskoMode
+                        ? 'Langsung ke lokasi tanpa singgah toko.'
+                        : 'Singgah toko rekanan untuk pengecekan/pembelian onderdil.'}{' '}
+                      Total terbaru{' '}
+                      <span className="font-extrabold">
+                        Rp {Number(waypointNotice.totalCost).toLocaleString('id-ID')}
+                      </span>
+                      {waypointNotice.totalKm > 0 &&
+                        ` · ${Number(waypointNotice.totalKm).toFixed(2)} km`}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWaypointNotice(null)}
+                    className="ml-auto text-sky-700 hover:text-sky-900 font-bold px-1"
+                    aria-label="Tutup pemberitahuan rute"
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
+
               {/* Tracker Progres 3 Tahap */}
               <div className="bg-slate-50 rounded-2xl p-4">
                 <div className="grid grid-cols-3 gap-2 relative">
@@ -1094,6 +1180,11 @@ export default function CustomerEmergency() {
                       {activeOrder.total_km
                         ? ` (${Number(activeOrder.total_km).toFixed(2)} km)`
                         : ''}
+                      {['mechanic', 'local'].includes(activeOrder.waypoint_source) && (
+                        <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded-md bg-sky-100 text-sky-700 text-[10px] font-bold align-middle">
+                          Diperbarui Montir
+                        </span>
+                      )}
                     </span>
                   </div>
                   {activeOrder.notes && (

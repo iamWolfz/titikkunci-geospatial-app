@@ -38,7 +38,8 @@ export const registerPartner = async (req, res) => {
     const lng = Number(location?.lng);
     const finalLat = isFinite(lat) ? lat : defaultLat;
     const finalLng = isFinite(lng) ? lng : defaultLng;
-    const pointWkt = formatWktPoint(finalLat, finalLng);
+    // WKT SRID 4326 memakai urutan (longitude latitude)
+    const pointWkt = formatWktPoint({ lng: finalLng, lat: finalLat });
     const address = String(location?.address || '').trim() || 'Pangkalpinang - Bangka';
 
     if (!isShop) {

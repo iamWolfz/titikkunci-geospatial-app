@@ -14,6 +14,7 @@ import {
   ExternalLink,
   ArrowLeftRight,
   FileText,
+  MessageCircle,
   ShieldCheck,
   X,
   Route,
@@ -112,6 +113,32 @@ function formatWaNumber(rawPhone) {
   return '62' + digits;
 }
 
+function buildTriageWaUrl(order) {
+  const motorNote = String(order?.notes || '').trim();
+  const storeLabel = order?.store_name || 'toko rekanan terdekat';
+  const message = [
+    `Halo, saya montir TitikKunci untuk Panggilan Darurat #${order?.order_id}.`,
+    'Mohon bantu konfirmasi singkat:',
+    `1. Merk & tipe motor: ${motorNote || 'silakan sebutkan merk dan tipe motor Bapak/Ibu'}`,
+    `2. Kendala: ${order?.issue_type || 'kendala motor'} — apakah sudah sesuai?`,
+    '3. Saya cek dulu stok onderdil yang tersedia di posko kami.',
+    `4. Jika stok posko tidak ada, saya akan singgah ke ${storeLabel}. Mohon persetujuan pembelian onderdil sesuai nota toko (biaya part dibayar terpisah dari tarif jasa & jarak).`,
+    'Silakan balas pesan ini ya. Terima kasih.',
+  ].join('\n');
+
+  return `https://wa.me/${formatWaNumber(order?.customer_phone)}?text=${encodeURIComponent(message)}`;
+}
+
+function isStoreOpen(store) {
+  if (!store) return false;
+  if (store.is_open === undefined || store.is_open === null) return true;
+  return (
+    store.is_open === true ||
+    store.is_open === 1 ||
+    String(store.is_open).toLowerCase() === 'true'
+  );
+}
+
 function buildGoogleMapsNavUrl(order, stores = []) {
   if (!order) return 'https://www.google.com/maps';
   const dest = `${order.incident_lat},${order.incident_lng}`;
@@ -164,6 +191,9 @@ export default function MechanicDashboard() {
   const [selectedOrderId, setSelectedOrderId] = useState(null);
   const [statusBanner, setStatusBanner] = useState('');
   const [loading, setLoading] = useState(false);
+  const [selectedWaypointStoreId, setSelectedWaypointStoreId] = useState('');
+  const [waypointSaving, setWaypointSaving] = useState(false);
+  const [waypointFeedback, setWaypointFeedback] = useState('');
 
   const activeMechanicIdRef = useRef(activeMechanicId);
   const knownOngoingIdsRef = useRef(null);
@@ -332,6 +362,54 @@ export default function MechanicDashboard() {
     }
 
     await loadDashboardData(true);
+  };
+
+  const openStores = useMemo(() => stores.filter(isStoreOpen), [stores]);
+
+  const handleUpdateWaypoint = async (storeId) => {
+    if (!displayedOrder || waypointSaving) return;
+    const cleanStoreId = storeId ? Number(storeId) : null;
+    const store = cleanStoreId
+      ? stores.find((s) => Number(s.id) === cleanStoreId)
+      : null;
+
+    setWaypointSaving(true);
+    setWaypointFeedback('');
+    try {
+      const res = await orderAPI.updateWaypoint(displayedOrder.order_id, {
+        store_id: cleanStoreId,
+        store_name: store?.name || null,
+        store_address: store?.address || null,
+        store_open_hours: store?.jam_operasional || null,
+      });
+      const updated = res.data?.order;
+      setWaypointFeedback(
+        res.data?.success === false
+          ? res.data.message || 'Waypoint gagal diperbarui.'
+          : cleanStoreId
+          ? `Rute diperbarui: singgah ${store?.name || 'toko rekanan'}. ${
+              updated?.total_km
+                ? `${Number(updated.total_km).toFixed(2)} km · `
+                : ''
+            }total Rp ${Number(updated?.total_cost || 0).toLocaleString('id-ID')}.`
+          : `Rute diperbarui: stok posko, langsung ke lokasi. ${
+              updated?.total_km
+                ? `${Number(updated.total_km).toFixed(2)} km · `
+                : ''
+            }total Rp ${Number(updated?.total_cost || 0).toLocaleString('id-ID')}.`
+      );
+      setStatusBanner(
+        `Waypoint Panggilan #${displayedOrder.order_id} diperbarui. Pelanggan akan menerima notifikasi rute & tarif terbaru.`
+      );
+      await loadDashboardData(true);
+    } catch (err) {
+      setWaypointFeedback(
+        err?.response?.data?.message ||
+          'Gagal memperbarui waypoint. Coba lagi atau gunakan stok posko.'
+      );
+    } finally {
+      setWaypointSaving(false);
+    }
   };
 
   const getStatusBadgeStyle = (status) => {
@@ -670,7 +748,88 @@ export default function MechanicDashboard() {
                 </div>
               </div>
 
+              {/* Kendali titik singgah: stok posko vs toko rekanan yang masih buka */}
+              {!isPreviewingHistory && (
+                <div className="rounded-2xl border border-slate-800/80 bg-slate-950/40 p-3.5 space-y-3">
+                  <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                    <Route className="w-3.5 h-3.5 text-sky-400" />
+                    <span>Kendali Titik Singgah</span>
+                  </div>
+
+                  {waypointFeedback && (
+                    <div className="rounded-xl bg-sky-500/10 border border-sky-500/20 px-3 py-2 text-[11px] text-sky-300">
+                      {waypointFeedback}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={waypointSaving}
+                    onClick={() => handleUpdateWaypoint(null)}
+                    className={`w-full py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+                      displayedOrder.store_id
+                        ? 'border-slate-700 text-slate-300 hover:bg-slate-800'
+                        : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Gunakan Stok Posko (Langsung ke Lokasi)</span>
+                  </button>
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      value={selectedWaypointStoreId}
+                      onChange={(event) =>
+                        setSelectedWaypointStoreId(event.target.value)
+                      }
+                      disabled={waypointSaving || openStores.length === 0}
+                      className="min-w-0 flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-slate-200 disabled:opacity-50"
+                      aria-label="Pilih toko sparepart rekanan"
+                    >
+                      <option value="">Pilih toko rekanan (buka)...</option>
+                      {openStores.map((store) => (
+                        <option key={store.id} value={store.id}>
+                          {store.name}
+                          {store.jam_operasional
+                            ? ` · ${store.jam_operasional}`
+                            : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={waypointSaving || !selectedWaypointStoreId}
+                      onClick={() =>
+                        handleUpdateWaypoint(Number(selectedWaypointStoreId))
+                      }
+                      className="shrink-0 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {waypointSaving ? 'Menghitung...' : 'Terapkan Toko'}
+                    </button>
+                  </div>
+
+                  {openStores.length === 0 && (
+                    <p className="text-[11px] text-slate-500">
+                      Belum ada toko rekanan berstatus buka. Gunakan stok posko.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Action Button */}
+              {displayedOrder.order_status === 'PENDING' &&
+                displayedOrder.customer_phone && (
+                  <a
+                    href={buildTriageWaUrl(displayedOrder)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>Chat Triase WA Pelanggan</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
               {displayedOrder.order_status === 'PENDING' && (
                 <button
                   type="button"
