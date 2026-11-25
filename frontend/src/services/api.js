@@ -33,7 +33,7 @@ api.interceptors.response.use(
 );
 
 // ============================================================================
-// SHARED SYNC ENGINE (Sinkronisasi Real-Time Lintas-Tab & Lintas-Panel)
+// SHARED SYNC ENGINE (Sinkronisasi Real-Time Frontend - Backend - Mobile)
 // ============================================================================
 const STORAGE_ORDERS_KEY = 'titikkunci_shared_orders_v1';
 const STORAGE_MECHANICS_KEY = 'titikkunci_shared_mechanics_v1';
@@ -53,7 +53,7 @@ const DEFAULT_MECHANICS = [
   {
     id: 2,
     name: 'Pos Montir 2 - Selindung Baru (Wong Kito)',
-    zone: 'Zona 2 - Jalur Lintas Selindung',
+    zone: 'Zona 2 - Koridor Utara (Selindung - Gabek)',
     phone: '0813-6890-4412',
     status: 'SIAGA',
     lat: -2.097500,
@@ -62,7 +62,7 @@ const DEFAULT_MECHANICS = [
   {
     id: 3,
     name: 'Pos Montir 3 - Gabek Dua (Ahiung)',
-    zone: 'Zona 2 - Koridor Gabek',
+    zone: 'Zona 2 - Koridor Utara (Selindung - Gabek)',
     phone: '0821-7526-1096',
     status: 'SIAGA',
     lat: -2.099000,
@@ -70,12 +70,30 @@ const DEFAULT_MECHANICS = [
   },
   {
     id: 4,
-    name: 'Pos Montir 4 - Pangkalpinang Pusat (Adil)',
-    zone: 'Zona 2 - Pusat Kota Pangkalpinang',
+    name: 'Pos Montir 4 - Pusat Kota Tamansari (Adil)',
+    zone: 'Zona 3 - Pusat Kota (Tamansari - Rangkui - Gerunggang)',
     phone: '0812-7499-6753',
     status: 'SIAGA',
     lat: -2.124000,
     lng: 106.111500,
+  },
+  {
+    id: 5,
+    name: 'Pos Montir 5 - Kacang Pedang Gerunggang (Jaya Motor)',
+    zone: 'Zona 3 - Pusat Kota (Tamansari - Rangkui - Gerunggang)',
+    phone: '0852-6741-8820',
+    status: 'SIAGA',
+    lat: -2.118500,
+    lng: 106.098500,
+  },
+  {
+    id: 6,
+    name: 'Pos Montir 6 - Semabung & Bukit Intan (Sumber Rezeki Motor)',
+    zone: 'Zona 4 - Koridor Timur & Selatan (Semabung - Bukit Intan - Air Itam)',
+    phone: '0813-7319-4508',
+    status: 'SIAGA',
+    lat: -2.141500,
+    lng: 106.134500,
   },
 ];
 
@@ -96,6 +114,13 @@ const DEFAULT_STORES = [
   },
   {
     id: 3,
+    name: 'Sumber Jaya Motor (Onderdil Pusat Kota)',
+    address: 'Jl. Masjid Jamik / Tamansari, Pusat Kota Pangkalpinang',
+    lat: -2.126500,
+    lng: 106.113500,
+  },
+  {
+    id: 4,
     name: 'Cahaya Jaya Motor Semabung',
     address: 'Jl. Depati Hamzah No.3A, Semabung Baru',
     lat: -2.138500,
@@ -171,12 +196,53 @@ export function subscribeSharedSync(onSync, options = {}) {
   };
 }
 
+/**
+ * Menggabungkan entitas master terbaru (seperti Zona 4, Pos Montir 6, Toko 4)
+ * ke daftar lama tanpa menghilangkan status aktif (SIAGA/SIBUK) yang tersimpan.
+ */
+function mergeEntitiesWithDefaults(savedList, defaultList, preserveStatus = false) {
+  const savedMap = new Map(
+    (Array.isArray(savedList) ? savedList : []).map((item) => [Number(item.id), item])
+  );
+
+  const merged = defaultList.map((defItem) => {
+    const existing = savedMap.get(Number(defItem.id));
+    if (!existing) return { ...defItem };
+    return {
+      ...defItem,
+      ...existing,
+      name: defItem.name,
+      zone: defItem.zone || existing.zone,
+      address: defItem.address || existing.address,
+      lat: Number(defItem.lat),
+      lng: Number(defItem.lng),
+      ...(preserveStatus && existing.status ? { status: existing.status } : {}),
+    };
+  });
+
+  // Pertahankan entitas tambahan dari backend jika memiliki ID di luar master default
+  const defaultIds = new Set(defaultList.map((d) => Number(d.id)));
+  (Array.isArray(savedList) ? savedList : []).forEach((item) => {
+    if (!defaultIds.has(Number(item.id))) {
+      merged.push(item);
+    }
+  });
+
+  return merged;
+}
+
 function readLocalMechanics() {
   try {
     const raw = localStorage.getItem(STORAGE_MECHANICS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const synced = mergeEntitiesWithDefaults(parsed, DEFAULT_MECHANICS, true);
+        if (synced.length !== parsed.length) {
+          localStorage.setItem(STORAGE_MECHANICS_KEY, JSON.stringify(synced));
+        }
+        return synced;
+      }
     }
   } catch (e) {
     // ignore parse error
@@ -195,7 +261,13 @@ function readLocalStores() {
     const raw = localStorage.getItem(STORAGE_STORES_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const synced = mergeEntitiesWithDefaults(parsed, DEFAULT_STORES, false);
+        if (synced.length !== parsed.length) {
+          localStorage.setItem(STORAGE_STORES_KEY, JSON.stringify(synced));
+        }
+        return synced;
+      }
     }
   } catch (e) {
     // ignore
@@ -228,7 +300,6 @@ function enrichOrderRecord(rawOrder) {
   const storePoint = store ? [Number(store.lat), Number(store.lng)] : null;
   const incidentPt = [lat, lng];
 
-  // Pertahankan geometri jalur jalan raya penuh jika sudah tersedia
   const builtRoute =
     Array.isArray(rawOrder.route_line) && rawOrder.route_line.length >= 2
       ? rawOrder.route_line
@@ -236,7 +307,6 @@ function enrichOrderRecord(rawOrder) {
       ? [mechPoint, storePoint, incidentPt]
       : [mechPoint, incidentPt];
 
-  // Pertahankan atau bangun struktur segmen rute untuk peta & navigasi Google Maps
   const hasValidRouteLegs =
     rawOrder.route_legs &&
     typeof rawOrder.route_legs === 'object' &&
@@ -337,24 +407,33 @@ export const mapAPI = {
         const backendMechs = res.data.data.mechanics || [];
         const mergedMechs =
           backendMechs.length > 0
-            ? backendMechs.map((bm) => {
-                const localMatch = localMechs.find(
-                  (lm) => Number(lm.id) === Number(bm.id)
-                );
-                return localMatch ? { ...bm, status: localMatch.status } : bm;
-              })
+            ? mergeEntitiesWithDefaults(
+                backendMechs.map((bm) => {
+                  const localMatch = localMechs.find(
+                    (lm) => Number(lm.id) === Number(bm.id)
+                  );
+                  return localMatch ? { ...bm, status: localMatch.status } : bm;
+                }),
+                DEFAULT_MECHANICS,
+                true
+              )
             : localMechs;
 
+        const backendStores = res.data.data.stores || [];
+        const mergedStores =
+          backendStores.length > 0
+            ? mergeEntitiesWithDefaults(backendStores, DEFAULT_STORES, false)
+            : localStores;
+
         localStorage.setItem(STORAGE_MECHANICS_KEY, JSON.stringify(mergedMechs));
+        localStorage.setItem(STORAGE_STORES_KEY, JSON.stringify(mergedStores));
 
         return {
           data: {
             success: true,
             data: {
               mechanics: mergedMechs,
-              stores: res.data.data.stores?.length
-                ? res.data.data.stores
-                : localStores,
+              stores: mergedStores,
               zones: res.data.data.zones || [],
             },
           },
@@ -430,7 +509,6 @@ export const orderAPI = {
       backendOrder?.id ||
       Math.floor(1000 + Math.random() * 9000);
 
-    // Pastikan geometri jalur jalan raya penuh dari orderData tidak tertimpa respons singkat backend
     const preservedRouteLine =
       Array.isArray(orderData.route_line) && orderData.route_line.length >= 2
         ? orderData.route_line

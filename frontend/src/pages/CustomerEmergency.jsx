@@ -23,12 +23,14 @@ import {
   RefreshCw,
   ShieldCheck,
   Info,
-  ChevronRight,
   Gauge,
   Route,
+  Phone,
+  ArrowRight,
+  ArrowLeft,
 } from 'lucide-react';
 
-// Master Poligon Geofence Koridor Balunijuk UBB - Pangkalpinang
+// Master 4 Poligon Geofence Koridor Balunijuk UBB - Pangkalpinang (Shared Vertices)
 const GEOFENCE_ZONES = [
   {
     id: 1,
@@ -49,24 +51,49 @@ const GEOFENCE_ZONES = [
   },
   {
     id: 2,
-    name: 'Zona 2 - Jalur Lintas Selindung-Pangkalpinang',
-    base_rate: 15000,
-    rate_per_km: 3500,
+    name: 'Zona 2 - Koridor Utara (Selindung - Gabek)',
+    base_rate: 13000,
+    rate_per_km: 3200,
     coords: [
       [-2.056544, 106.131487],
       [-2.084583, 106.159203],
-      [-2.131428, 106.183154],
-      [-2.151943, 106.179048],
-      [-2.161175, 106.155097],
-      [-2.150234, 106.095902],
-      [-2.133137, 106.085980],
-      [-2.113648, 106.040814],
+      [-2.111500, 106.172900],
+      [-2.111500, 106.122500],
+      [-2.111500, 106.040814],
       [-2.079454, 106.042183],
       [-2.067828, 106.059975],
       [-2.076719, 106.074346],
       [-2.077745, 106.089401],
       [-2.082190, 106.103430],
       [-2.056202, 106.131830],
+    ],
+  },
+  {
+    id: 3,
+    name: 'Zona 3 - Pusat Kota (Tamansari - Rangkui - Gerunggang)',
+    base_rate: 15000,
+    rate_per_km: 3500,
+    coords: [
+      [-2.111500, 106.040814],
+      [-2.111500, 106.122500],
+      [-2.155200, 106.122500],
+      [-2.150234, 106.095902],
+      [-2.133137, 106.085980],
+      [-2.113648, 106.040814],
+    ],
+  },
+  {
+    id: 4,
+    name: 'Zona 4 - Koridor Timur & Selatan (Semabung - Bukit Intan - Air Itam)',
+    base_rate: 17000,
+    rate_per_km: 3800,
+    coords: [
+      [-2.111500, 106.122500],
+      [-2.111500, 106.172900],
+      [-2.131428, 106.183154],
+      [-2.151943, 106.179048],
+      [-2.161175, 106.155097],
+      [-2.155200, 106.122500],
     ],
   },
 ];
@@ -98,11 +125,27 @@ const FALLBACK_MECHANICS = [
   },
   {
     id: 4,
-    name: 'Pos Montir 4 - Pangkalpinang Pusat (Adil)',
+    name: 'Pos Montir 4 - Pusat Kota Tamansari (Adil)',
     phone: '0812-7499-6753',
     status: 'SIAGA',
     lat: -2.124000,
     lng: 106.111500,
+  },
+  {
+    id: 5,
+    name: 'Pos Montir 5 - Kacang Pedang Gerunggang (Jaya Motor)',
+    phone: '0852-6741-8820',
+    status: 'SIAGA',
+    lat: -2.118500,
+    lng: 106.098500,
+  },
+  {
+    id: 6,
+    name: 'Pos Montir 6 - Semabung & Bukit Intan (Sumber Rezeki Motor)',
+    phone: '0813-7319-4508',
+    status: 'SIAGA',
+    lat: -2.141500,
+    lng: 106.134500,
   },
 ];
 
@@ -123,6 +166,13 @@ const FALLBACK_STORES = [
   },
   {
     id: 3,
+    name: 'Sumber Jaya Motor (Onderdil Pusat Kota)',
+    address: 'Jl. Masjid Jamik / Tamansari, Pusat Kota Pangkalpinang',
+    lat: -2.126500,
+    lng: 106.113500,
+  },
+  {
+    id: 4,
     name: 'Cahaya Jaya Motor Semabung',
     address: 'Jl. Depati Hamzah No.3A, Semabung Baru',
     lat: -2.138500,
@@ -221,6 +271,8 @@ export default function CustomerEmergency() {
   const [stores, setStores] = useState(FALLBACK_STORES);
   const [zones, setZones] = useState(GEOFENCE_ZONES);
 
+  // State Guided Step Card (Langkah 1: Kendala & Onderdil, Langkah 2: Patokan & Konfirmasi)
+  const [formStep, setFormStep] = useState(1);
   const [selectedIssueId, setSelectedIssueId] = useState('ban_bocor');
   const [selectedStoreId, setSelectedStoreId] = useState('');
   const [notes, setNotes] = useState('');
@@ -254,8 +306,10 @@ export default function CustomerEmergency() {
             })
           );
         }
-        if (mapRes.data.data.zones?.length) {
+        if (mapRes.data.data.zones?.length >= GEOFENCE_ZONES.length) {
           setZones(mapRes.data.data.zones);
+        } else {
+          setZones(GEOFENCE_ZONES);
         }
       }
 
@@ -298,6 +352,7 @@ export default function CustomerEmergency() {
               );
             }
             lastActiveOrderRef.current = null;
+            setFormStep(1);
           }
           setActiveOrder(null);
         }
@@ -355,16 +410,20 @@ export default function CustomerEmergency() {
   const detectedZone = useMemo(() => {
     for (const z of GEOFENCE_ZONES) {
       if (isPointInsidePolygon(incidentPoint, z.coords)) {
-        return z;
+        return { ...z, is_covered: true };
       }
     }
     return {
-      id: 3,
-      name: 'Zona 3 - Luar Koridor Utama Bangka',
+      id: 5,
+      name: 'Zona Luar Koridor Utama Bangka',
       base_rate: 20000,
       rate_per_km: 4000,
+      is_covered: false,
     };
   }, [incidentPoint]);
+
+  const isOutsideCoverage =
+    !detectedZone.is_covered || detectedZone.name.includes('Luar');
 
   // Kalkulasi instan (synchronous fallback) selagi rute jalan raya dimuat
   const instantFallbackDispatch = useMemo(() => {
@@ -534,9 +593,28 @@ export default function CustomerEmergency() {
     selectedIssue,
   ]);
 
+  const buildWhatsAppUrl = (orderObj) => {
+    const waPhone = formatWaNumber(orderObj.mechanic_phone);
+    const mapsPin = `https://www.google.com/maps?q=${orderObj.incident_lat},${orderObj.incident_lng}`;
+    const kmInfo = orderObj.total_km
+      ? ` (${Number(orderObj.total_km).toFixed(2)} km jalur jalan)`
+      : '';
+    const text = [
+      `*PANGGILAN MONTIR DARURAT - TITIKKUNCI #${orderObj.order_id}*`,
+      `Pelanggan: ${orderObj.customer_name}`,
+      `Kendala: ${orderObj.issue_type}`,
+      `Singgah Toko Onderdil: ${orderObj.store_name || 'Langsung ke lokasi'}`,
+      `Patokan / Motor: ${orderObj.notes || '-'}`,
+      `Estimasi Total Jasa & Jarak${kmInfo}: Rp ${Number(orderObj.total_cost).toLocaleString('id-ID')}`,
+      `Titik Lokasi GPS: ${mapsPin}`,
+    ].join('\n');
+
+    return `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`;
+  };
+
   // Kirim pesanan ke Shared Sync Engine + Buka WhatsApp Montir
   const handleDispatchOrder = async () => {
-    if (submitting || activeOrder) return;
+    if (submitting || activeOrder || isOutsideCoverage) return;
     setSubmitting(true);
     setStatusBanner('');
 
@@ -551,6 +629,7 @@ export default function CustomerEmergency() {
       store_id: selectedStore ? selectedStore.id : null,
       store_name: selectedStore ? selectedStore.name : null,
       store_address: selectedStore ? selectedStore.address : null,
+      zone_name: detectedZone.name,
       incident_lat: incidentPoint.lat,
       incident_lng: incidentPoint.lng,
       incident_location: {
@@ -574,6 +653,7 @@ export default function CustomerEmergency() {
         const savedOrder = res.data.order;
         lastActiveOrderRef.current = savedOrder;
         setActiveOrder(savedOrder);
+        setFormStep(1);
         setStatusBanner(
           `Pesanan #${savedOrder.order_id} tercatat & diteruskan ke ${chosenMech.name}!`
         );
@@ -592,25 +672,9 @@ export default function CustomerEmergency() {
     lastActiveOrderRef.current = null;
     await orderAPI.updateOrderStatus(activeOrder.order_id, 'BATAL');
     setActiveOrder(null);
+    setFormStep(1);
     setStatusBanner('Pesanan darurat dibatalkan. Anda dapat menentukan titik baru.');
     await syncMapAndActiveOrder();
-  };
-
-  const buildWhatsAppUrl = (orderObj) => {
-    const waPhone = formatWaNumber(orderObj.mechanic_phone);
-    const mapsPin = `https://www.google.com/maps?q=${orderObj.incident_lat},${orderObj.incident_lng}`;
-    const kmInfo = orderObj.total_km ? ` (${Number(orderObj.total_km).toFixed(2)} km jalur jalan)` : '';
-    const text = [
-      `*PANGGILAN MONTIR DARURAT - TITIKKUNCI #${orderObj.order_id}*`,
-      `Pelanggan: ${orderObj.customer_name}`,
-      `Kendala: ${orderObj.issue_type}`,
-      `Singgah Toko Onderdil: ${orderObj.store_name || 'Langsung ke lokasi'}`,
-      `Patokan / Motor: ${orderObj.notes || '-'}`,
-      `Estimasi Total Jasa & Jarak${kmInfo}: Rp ${Number(orderObj.total_cost).toLocaleString('id-ID')}`,
-      `Titik Lokasi GPS: ${mapsPin}`,
-    ].join('\n');
-
-    return `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`;
   };
 
   const activeRouteLine =
@@ -621,478 +685,739 @@ export default function CustomerEmergency() {
   const activeRouteLegs =
     activeOrder?.route_legs || dispatchCalculation.routeLegs;
 
-  const getTrafficBadgeStyle = (level) => {
+  const getTrafficPillStyle = (level) => {
     if (level === 'high') {
-      return 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+      return 'bg-amber-50 text-amber-800';
     }
     if (level === 'medium') {
-      return 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+      return 'bg-sky-50 text-sky-800';
     }
-    return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+    return 'bg-emerald-50 text-emerald-800';
   };
 
+  const getZoneDotColor = (zoneId) => {
+    if (zoneId === 1) return 'bg-emerald-600';
+    if (zoneId === 2) return 'bg-blue-600';
+    if (zoneId === 3) return 'bg-amber-600';
+    if (zoneId === 4) return 'bg-violet-600';
+    return 'bg-rose-600';
+  };
+
+  // Data Telemetry Strip (Sinkron dengan activeOrder jika panggilan sedang berjalan)
+  const telemetryZoneName = activeOrder?.zone_name || detectedZone.name;
+  const telemetryMechanicName = activeOrder?.mechanic_name || dispatchCalculation.mechanic.name;
+  const telemetryKm = activeOrder?.total_km
+    ? Number(activeOrder.total_km)
+    : dispatchCalculation.totalKm;
+  const telemetryEta = activeOrder?.eta_minutes
+    ? Number(activeOrder.eta_minutes)
+    : dispatchCalculation.etaMinutes;
+  const telemetryTrafficLabel =
+    activeOrder?.traffic_label || dispatchCalculation.trafficLabel;
+  const telemetryTrafficLevel = activeOrder ? 'low' : dispatchCalculation.trafficLevel;
+  const telemetryCost = activeOrder
+    ? Number(activeOrder.total_cost || 0)
+    : dispatchCalculation.totalCost;
+
+  // Progress stage index untuk Tracker Progres 3 Tahap
+  const trackerStageIndex =
+    activeOrder?.order_status === 'SELESAI'
+      ? 3
+      : activeOrder?.order_status === 'PROSES'
+      ? 2
+      : 1;
+
+  const geofenceWarningBanner = !activeOrder && isOutsideCoverage && (
+    <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-900 text-xs flex items-start gap-2.5">
+      <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+      <div className="space-y-0.5">
+        <div className="font-extrabold text-red-900">
+          Titik di Luar Jangkauan Layanan (4 Zona Geofence)
+        </div>
+        <p className="text-[11px] text-red-700 leading-relaxed">
+          Pindahkan pin merah ke dalam area poligon Zona 1 (UBB), Zona 2 (Selindung–Gabek), Zona 3 (Pusat Kota), atau Zona 4 (Semabung–Air Itam) untuk melanjutkan panggilan montir.
+        </p>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="space-y-5">
-      {/* Hero Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-red-950/50 to-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-red-500 shrink-0" />
-            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              Layanan Darurat Montir Panggil
-            </h1>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
-            Motor Anda mogok di seputaran Pangkalpinang atau Balunijuk (Kampus UBB)? Tap titik jalan pada peta GIS di bawah, kami pilihkan montir & rute jalan tercepat!
+    <div className="space-y-3 sm:space-y-5">
+      {/* Compact Clean Daylight Header (Judul jelas tanpa pemotongan teks di layar HP) */}
+      <div className="flex items-center justify-between gap-2.5 px-0.5">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-snug">
+            Layanan Darurat Motor
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600 hidden sm:block mt-0.5">
+            Tap lokasi motor mogok pada peta GIS Pangkalpinang &amp; Balunijuk untuk melihat montir dan rute tercepat.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 bg-slate-950/80 border border-slate-800 px-4 py-2.5 rounded-2xl shrink-0">
-          <div className="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-black text-sm">
-            {siagaMechanics.length}
-          </div>
-          <div>
-            <div className="text-[11px] text-slate-400">Montir Aktif Terdekat:</div>
-            <div className="text-xs font-extrabold text-emerald-400">
-              {siagaMechanics.length} Montir SIAGA
-            </div>
-          </div>
+        <div className="inline-flex items-center gap-1.5 sm:gap-2 bg-white border border-slate-200/80 shadow-xs px-2.5 sm:px-3 py-1.5 rounded-full shrink-0">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="text-[11px] sm:text-xs font-bold text-slate-900 whitespace-nowrap">
+            {siagaMechanics.length} Montir Siaga
+          </span>
         </div>
       </div>
 
       {/* Notifikasi Status */}
       {statusBanner && (
-        <div className="p-3.5 rounded-2xl bg-emerald-950/90 border border-emerald-700/80 text-emerald-200 text-xs flex items-center justify-between shadow-lg">
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{statusBanner}</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span className="font-medium">{statusBanner}</span>
           </div>
           <button
             type="button"
             onClick={() => setStatusBanner('')}
-            className="text-slate-400 hover:text-white font-bold px-1"
+            className="text-emerald-700 hover:text-emerald-900 font-bold px-1.5 py-0.5"
+            aria-label="Tutup notifikasi"
           >
             ×
           </button>
         </div>
       )}
 
-      {/* Kartu Pesanan Aktif */}
-      {activeOrder && (
-        <div className="bg-gradient-to-r from-emerald-950/90 via-slate-900 to-emerald-950/80 border border-emerald-600/60 rounded-3xl p-5 shadow-2xl space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`w-2.5 h-2.5 rounded-full ${
-                    activeOrder.order_status === 'PROSES' ? 'bg-amber-400' : 'bg-emerald-400'
-                  }`}
-                ></span>
-                <h2 className="text-base sm:text-lg font-extrabold text-white">
-                  Pesanan Darurat #{activeOrder.order_id} -{' '}
-                  {activeOrder.order_status === 'PROSES'
-                    ? 'Montir Sedang Menuju Lokasi'
-                    : 'Menunggu Respons Montir'}
-                </h2>
-                <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
-                  Live Sync
-                </span>
-              </div>
-              <p className="text-xs text-slate-300">
-                {activeOrder.store_name
-                  ? `Rute jalan singgah via ${activeOrder.store_name} untuk ambil sparepart, lalu menuju titik lokasi Anda.`
-                  : 'Montir berangkat mengikuti jalur jalan optimal menuju titik lokasi Anda.'}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={syncMapAndActiveOrder}
-                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                title="Sinkronkan ulang status secara manual"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Cek Status</span>
-              </button>
-
-              <a
-                href={buildWhatsAppUrl(activeOrder)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md transition-colors"
-              >
-                <span>Buka Chat WhatsApp Montir</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-
-              {activeOrder.order_status === 'PENDING' && (
-                <button
-                  type="button"
-                  onClick={handleCancelActiveOrder}
-                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-red-950 text-slate-300 hover:text-red-300 border border-slate-700 hover:border-red-800 text-xs font-semibold flex items-center gap-1 transition-colors"
-                >
-                  <XCircle className="w-3.5 h-3.5" />
-                  <span>Batalkan</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-            <div className="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-3.5">
-              <div className="text-[11px] text-slate-400">Montir Ditugaskan:</div>
-              <div className="font-bold text-white text-sm mt-0.5">
-                {activeOrder.mechanic_name}
-              </div>
-              <div className="text-emerald-400 font-mono text-[11px] mt-0.5">
-                WA: {activeOrder.mechanic_phone}
-              </div>
-            </div>
-
-            <div className="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-3.5">
-              <div className="text-[11px] text-slate-400">Kendala & Jalur Rute:</div>
-              <div className="font-bold text-amber-300 text-sm mt-0.5">
-                {activeOrder.issue_type}
-              </div>
-              <div className="text-slate-300 text-[11px] mt-0.5">
-                {activeOrder.store_name
-                  ? `Mampir ${activeOrder.store_name}`
-                  : 'Tanpa mampir toko onderdil'}
-                {activeOrder.total_km ? ` • ${Number(activeOrder.total_km).toFixed(2)} km` : ''}
-              </div>
-            </div>
-
-            <div className="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-3.5">
-              <div className="text-[11px] text-slate-400">Total Biaya Jasa & Jarak:</div>
-              <div className="font-black text-emerald-400 text-base mt-0.5">
-                Rp {Number(activeOrder.total_cost || 0).toLocaleString('id-ID')}
-              </div>
-              <div className="text-slate-400 text-[11px] mt-0.5">
-                {activeOrder.store_name
-                  ? 'Part toko dibayar sesuai struk'
-                  : 'Tarif pasti tanpa biaya tersembunyi'}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Main Content Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Interactive GIS Map (7 Cols) */}
+      {/* Main Content Grid: Map-First Left (7 Cols) + Guided Card / Active Tracker Right (5 Cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+        {/* Left Column: Map-First Viewport + 1-Row Telemetry Strip */}
         <div className="lg:col-span-7 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
-            <div className="flex items-center gap-1.5 font-bold text-slate-200">
-              <MapPin className="w-4 h-4 text-red-500" />
-              <span>Peta Titik Lokasi Kerusakan Motor</span>
-            </div>
-            <span className="text-[11px] text-slate-400">
-              {activeOrder
-                ? 'Titik lokasi terkunci selama pesanan berjalan'
-                : 'Tap di mana saja pada peta untuk pindahkan titik SOS'}
-            </span>
+          {/* Peta Interaktif Daylight Mode */}
+          <div className="h-[340px] md:h-[clamp(360px,56vh,540px)]">
+            <EmergencyMap
+              incidentPoint={incidentPoint}
+              onIncidentPointChange={setIncidentPoint}
+              mechanics={mechanics}
+              stores={stores}
+              zones={zones}
+              routeLine={activeRouteLine}
+              routeLegs={activeRouteLegs}
+              isRouting={!activeOrder && isRouting}
+              isDraggable={!activeOrder}
+              height="100%"
+              activeOrder={activeOrder}
+              theme="light"
+            />
           </div>
 
-          <EmergencyMap
-            incidentPoint={incidentPoint}
-            onIncidentPointChange={setIncidentPoint}
-            mechanics={mechanics}
-            stores={stores}
-            zones={zones}
-            routeLine={activeRouteLine}
-            routeLegs={activeRouteLegs}
-            isRouting={!activeOrder && isRouting}
-            isDraggable={!activeOrder}
-            height="clamp(360px, 55vh, 520px)"
-            activeOrder={activeOrder}
-          />
-
-          <div className="bg-slate-800/80 border border-slate-700/80 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 text-slate-300">
-              <MapPin className="w-3.5 h-3.5 text-amber-400" />
-              <span>
-                Koordinat Terpilih:{' '}
-                <strong className="text-white font-mono">
-                  {incidentPoint.lat.toFixed(6)}, {incidentPoint.lng.toFixed(6)}
-                </strong>
-              </span>
-            </div>
-            <span className="text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-              {dispatchCalculation.isRoadSnapped
-                ? 'Road Routing • SRID 4326'
-                : 'SRID 4326 (WGS 84 Spasial)'}
-            </span>
-          </div>
-        </div>
-
-        {/* Right Column: Issue Selector & Spatial Tariff Summary (5 Cols) */}
-        <div className="lg:col-span-5 space-y-4">
-          {/* Card 1: Pilih Jenis Kendala */}
-          <div className="bg-slate-800/80 border border-slate-700 rounded-3xl p-5 shadow-xl space-y-4">
-            <div className="flex items-center gap-2 text-sm font-bold text-white">
-              <Wrench className="w-4 h-4 text-red-400" />
-              <span>1. Pilih Jenis Kendala Kerusakan Motor</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {ISSUE_OPTIONS.map((issue) => {
-                const Icon = issue.icon;
-                const isSelected = selectedIssueId === issue.id;
-                return (
-                  <button
-                    key={issue.id}
-                    type="button"
-                    disabled={!!activeOrder}
-                    onClick={() => setSelectedIssueId(issue.id)}
-                    className={`p-3 rounded-2xl border text-left transition-colors flex flex-col justify-between gap-1.5 ${
-                      isSelected
-                        ? 'bg-red-950/60 border-red-500 text-white shadow-md'
-                        : 'bg-slate-900/70 border-slate-700/80 text-slate-300 hover:border-slate-600'
-                    } ${issue.id === 'mogok_stut' ? 'sm:col-span-2' : ''} disabled:opacity-70`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-1.5 font-bold text-xs text-white">
-                        <Icon
-                          className={`w-3.5 h-3.5 shrink-0 ${
-                            isSelected ? 'text-red-400' : 'text-slate-400'
-                          }`}
-                        />
-                        <span>{issue.label}</span>
-                      </div>
-                      <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
-                          isSelected
-                            ? 'bg-red-500/20 text-red-300 border border-red-500/40'
-                            : 'bg-slate-800 text-slate-400'
-                        }`}
-                      >
-                        {issue.feeTag}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-snug">{issue.desc}</p>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Opsi Mampir Toko Sparepart */}
-            <div className="space-y-1.5 pt-1">
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-                <Store className="w-3.5 h-3.5 text-blue-400" />
-                <span>Ambil Sparepart di Toko Rekanan (Opsional)</span>
-              </label>
-              <select
-                value={selectedStoreId}
-                disabled={!!activeOrder}
-                onChange={(e) => setSelectedStoreId(e.target.value)}
-                className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-70"
-              >
-                <option value="">Tanpa Tambahan Onderdil (Langsung ke Lokasi)</option>
-                {storesWithDistance.map((st, idx) => (
-                  <option key={st.id} value={st.id}>
-                    {idx === 0 ? '★ Terdekat • ' : ''}
-                    {st.name} (~{st.distanceFromIncident.toFixed(2)} km dari titik mogok)
-                  </option>
-                ))}
-              </select>
-
-              {selectedStore && (
-                <div className="p-2.5 rounded-xl bg-blue-950/40 border border-blue-800/60 text-[11px] space-y-1">
-                  <div className="font-bold text-blue-300">
-                    Rute Singgah: Pos Montir → {selectedStore.name} → Anda
-                  </div>
-                  <div className="text-slate-400 text-[10px]">
-                    Alamat: {selectedStore.address}
-                  </div>
-                  <div className="flex justify-between text-slate-300 pt-0.5">
-                    <span>Est. Harga {selectedIssue.partName}:</span>
-                    <span className="font-bold text-amber-300">
-                      {selectedIssue.partPriceRange}
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Catatan Patokan / Merk Motor */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-300">
-                Catatan Patokan / Merk Motor
-              </label>
-              <input
-                type="text"
-                value={notes}
-                disabled={!!activeOrder}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Contoh: Honda Beat Hitam, depan gerbang Kampus UBB samping fotocopy"
-                className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-70"
-              />
-            </div>
-          </div>
-
-          {/* Card 2: Estimasi Tarif Spasial Transparan */}
-          <div className="bg-slate-800/80 border border-slate-700 rounded-3xl p-5 shadow-xl space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-bold text-white">
-                <ShieldCheck className="w-4 h-4 text-blue-400" />
-                <span>2. Estimasi Tarif Spasial Transparan</span>
-              </div>
-              <span className="text-[11px] text-slate-400">Standar Wilayah Bangka</span>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-slate-400">Zona Geofence:</span>
-                <span
-                  className={`font-bold flex items-center gap-1.5 text-right ${
-                    detectedZone.id === 1 ? 'text-emerald-400' : 'text-blue-400'
+          {/* Telemetry Strip (1 Baris Ringkas menonjolkan 3 angka utama tanpa perlu scroll) */}
+          <div
+            className={`bg-white rounded-2xl border shadow-sm px-3.5 py-3 sm:px-4 ${
+              !activeOrder && isOutsideCoverage
+                ? 'border-red-300'
+                : 'border-slate-200/80'
+            }`}
+          >
+            <div className="grid grid-cols-12 sm:divide-x sm:divide-slate-100 gap-y-2.5 sm:gap-y-0 items-center">
+              {/* Angka/Info 1: Zona Geofence & Montir Optimal */}
+              <div className="col-span-12 sm:col-span-5 sm:pr-3 min-w-0">
+                <div
+                  className={`flex items-center gap-1.5 text-[11px] font-semibold ${
+                    !activeOrder && isOutsideCoverage
+                      ? 'text-red-600'
+                      : 'text-slate-500'
                   }`}
                 >
                   <span
-                    className={`w-2 h-2 rounded-full shrink-0 ${
-                      detectedZone.id === 1 ? 'bg-emerald-400' : 'bg-blue-400'
-                    }`}
-                  ></span>
-                  {detectedZone.name}
-                </span>
+                    className={`w-2 h-2 rounded-full shrink-0 ${getZoneDotColor(
+                      detectedZone.id
+                    )}`}
+                  />
+                  <span className="truncate">{telemetryZoneName}</span>
+                </div>
+                <div className="text-xs sm:text-[13px] font-bold text-slate-900 truncate mt-0.5">
+                  {!activeOrder && isOutsideCoverage
+                    ? 'Di Luar Jangkauan 4 Zona Aktif'
+                    : telemetryMechanicName}
+                </div>
               </div>
 
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-slate-400">Montir Optimal:</span>
-                <strong className="text-white text-right">
-                  {dispatchCalculation.mechanic.name}
-                </strong>
+              {/* Angka/Info 2: Jarak Jalur Jalan, ETA, & Status Lalu Lintas */}
+              <div className="col-span-7 sm:col-span-4 sm:px-3 min-w-0">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-sm sm:text-base font-extrabold text-slate-900 font-mono">
+                    {telemetryKm.toFixed(2)} km
+                  </span>
+                  <span className="text-xs font-bold text-emerald-700">
+                    ~{telemetryEta} mnt
+                  </span>
+                </div>
+                <div className="mt-0.5 flex items-center gap-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold ${getTrafficPillStyle(
+                      telemetryTrafficLevel
+                    )}`}
+                  >
+                    <Gauge className="w-3 h-3 shrink-0" />
+                    <span>{telemetryTrafficLabel}</span>
+                  </span>
+                </div>
               </div>
 
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-slate-400 flex items-center gap-1">
-                  <Gauge className="w-3.5 h-3.5 text-slate-400" /> Kondisi Lalu Lintas:
-                </span>
-                <span
-                  className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${getTrafficBadgeStyle(
-                    dispatchCalculation.trafficLevel
-                  )}`}
+              {/* Angka/Info 3: Total Estimasi Tarif Jasa */}
+              <div className="col-span-5 sm:col-span-3 sm:pl-3 text-right">
+                <div className="text-[10px] sm:text-[11px] font-medium text-slate-500">
+                  Estimasi Tarif
+                </div>
+                <div
+                  className={`text-base sm:text-lg font-black tracking-tight ${
+                    !activeOrder && isOutsideCoverage
+                      ? 'text-slate-400'
+                      : 'text-red-600'
+                  }`}
                 >
-                  {dispatchCalculation.trafficLabel}
-                </span>
-              </div>
-
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-slate-400 flex items-center gap-1">
-                  <Route className="w-3.5 h-3.5 text-slate-400" />
-                  {selectedStore ? 'Total Jarak Jalan (Singgah):' : 'Jarak Jalur Jalan:'}
-                </span>
-                <strong className="text-amber-300 font-mono">
-                  {dispatchCalculation.totalKm.toFixed(2)} km
-                </strong>
-              </div>
-
-              {selectedStore && (
-                <div className="bg-slate-900/70 border border-slate-700/70 rounded-xl p-2.5 text-[11px] space-y-1 text-slate-300">
-                  <div className="flex justify-between">
-                    <span>• Pos Montir → Toko Sparepart:</span>
-                    <span className="font-mono text-sky-300">
-                      {dispatchCalculation.leg1Km.toFixed(2)} km
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>• Toko Sparepart → Titik Mogok:</span>
-                    <span className="font-mono text-red-300">
-                      {dispatchCalculation.leg2Km.toFixed(2)} km
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-slate-400 flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5 text-slate-400" /> Estimasi Tiba (ETA):
-                </span>
-                <strong className="text-emerald-400">
-                  ~{dispatchCalculation.etaMinutes} Menit
-                  {selectedStore ? ' (termasuk ambil part)' : ''}
-                </strong>
-              </div>
-
-              <div className="pt-2 border-t border-slate-700/70 space-y-1.5">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Tarif Dasar Posko:</span>
-                  <span className="text-slate-200 font-mono">
-                    Rp {detectedZone.base_rate.toLocaleString('id-ID')}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">
-                    Tarif Jarak ({dispatchCalculation.totalKm.toFixed(2)} km):
-                  </span>
-                  <span className="text-slate-200 font-mono">
-                    Rp {dispatchCalculation.distanceCost.toLocaleString('id-ID')}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Biaya Jasa ({selectedIssue.label}):</span>
-                  <span className="text-amber-300 font-mono font-semibold">
-                    Rp {selectedIssue.fee.toLocaleString('id-ID')}
-                  </span>
+                  {!activeOrder && isOutsideCoverage
+                    ? 'Di Luar Zona'
+                    : `Rp ${telemetryCost.toLocaleString('id-ID')}`}
                 </div>
               </div>
             </div>
-
-            {/* Total Box */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-red-950/70 via-slate-900 to-slate-900 border border-red-900/50 flex items-center justify-between gap-2">
-              <div>
-                <div className="text-[11px] text-slate-300">Total Tarif Jasa & Jarak:</div>
-                <div className="text-2xl font-black text-white tracking-tight">
-                  Rp {dispatchCalculation.totalCost.toLocaleString('id-ID')}
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-[11px] font-bold text-emerald-400">
-                  Tarif Pasti & Transparan
-                </div>
-                <div className="text-[10px] text-slate-400">
-                  {selectedStore
-                    ? 'Harga part dibayar sesuai struk'
-                    : 'Bayar langsung ke montir'}
-                </div>
-              </div>
-            </div>
-
-            {selectedStore && (
-              <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-700/70 text-[11px] text-slate-300 flex items-start gap-2">
-                <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-                <span>
-                  Estimasi biaya {selectedIssue.partName} ({selectedIssue.partPriceRange}) dibayarkan terpisah sesuai nota pembelian resmi dari{' '}
-                  <strong className="text-white">{selectedStore.name}</strong>.
-                </span>
-              </div>
-            )}
-
-            {/* Submit Button */}
-            <button
-              type="button"
-              onClick={handleDispatchOrder}
-              disabled={submitting || !!activeOrder}
-              className={`w-full py-3.5 px-4 rounded-2xl font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 shadow-xl ${
-                activeOrder
-                  ? 'bg-slate-700 text-slate-300 cursor-not-allowed'
-                  : 'bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white shadow-red-950/60'
-              }`}
-            >
-              {activeOrder ? (
-                <span>Pesanan Darurat Sedang Berjalan</span>
-              ) : submitting ? (
-                <span>Menghubungkan Montir Terdekat...</span>
-              ) : (
-                <>
-                  <span>Panggil Mekanik & Kirim WA</span>
-                  <ChevronRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
           </div>
+
+          {/* Subtle Coordinates Metadata (Desktop / Secondary Detail) */}
+          <div className="hidden sm:flex items-center justify-between px-1 text-[11px] text-slate-500">
+            <span className="flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-red-600" />
+              <span>
+                Titik Pin:{' '}
+                <strong className="font-mono text-slate-700">
+                  {incidentPoint.lat.toFixed(6)}, {incidentPoint.lng.toFixed(6)}
+                </strong>
+              </span>
+            </span>
+            <span className="font-mono text-emerald-700 font-medium">
+              {dispatchCalculation.isRoadSnapped
+                ? 'Rute Jalan OSRM • SRID 4326'
+                : 'WGS 84 Spasial • SRID 4326'}
+            </span>
+          </div>
+        </div>
+
+        {/* Right Column: Mode Pelacakan Aktif ATAU Formulir Darurat 2 Tahap */}
+        <div className="lg:col-span-5">
+          {activeOrder ? (
+            /* ================================================================
+               MODE PELACAKAN AKTIF: Tracker Progres 3 Tahap
+               ================================================================ */
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-md p-5 sm:p-6 space-y-5">
+              {/* Header Order Aktif */}
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-500 font-mono">
+                      ORDER #{activeOrder.order_id}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      Live Sync
+                    </span>
+                  </div>
+                  <h2 className="text-base sm:text-lg font-extrabold text-slate-900 mt-1">
+                    {activeOrder.order_status === 'PROSES'
+                      ? 'Montir Sedang Menuju Lokasi'
+                      : 'Menunggu Konfirmasi Montir'}
+                  </h2>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={syncMapAndActiveOrder}
+                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors shrink-0"
+                  title="Cek pembaruan status"
+                  aria-label="Cek status pesanan"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Tracker Progres 3 Tahap */}
+              <div className="bg-slate-50 rounded-2xl p-4">
+                <div className="grid grid-cols-3 gap-2 relative">
+                  {[
+                    { step: 1, label: 'Menunggu Konfirmasi' },
+                    { step: 2, label: 'Montir Menuju Lokasi' },
+                    { step: 3, label: 'Selesai' },
+                  ].map((item) => {
+                    const isCompleted = trackerStageIndex > item.step;
+                    const isCurrent = trackerStageIndex === item.step;
+                    return (
+                      <div key={item.step} className="flex flex-col items-center text-center">
+                        <div
+                          className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-extrabold transition-colors ${
+                            isCompleted
+                              ? 'bg-emerald-600 text-white'
+                              : isCurrent
+                              ? item.step === 2
+                                ? 'bg-amber-500 text-white ring-4 ring-amber-100'
+                                : 'bg-red-600 text-white ring-4 ring-red-100'
+                              : 'bg-slate-200 text-slate-500'
+                          }`}
+                        >
+                          {isCompleted ? (
+                            <CheckCircle2 className="w-4 h-4" />
+                          ) : (
+                            item.step
+                          )}
+                        </div>
+                        <span
+                          className={`text-[11px] leading-tight mt-2 font-semibold ${
+                            isCompleted || isCurrent
+                              ? 'text-slate-900'
+                              : 'text-slate-400'
+                          }`}
+                        >
+                          {item.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Informasi Montir, Rute, & Tarif */}
+              <div className="bg-slate-50 rounded-2xl p-4 space-y-3 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] text-slate-500">Montir Ditugaskan</div>
+                    <div className="font-bold text-slate-900 text-sm mt-0.5">
+                      {activeOrder.mechanic_name}
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 font-mono font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg shrink-0">
+                    <Phone className="w-3 h-3" />
+                    {activeOrder.mechanic_phone}
+                  </span>
+                </div>
+
+                <div className="border-t border-slate-200/80 pt-3 space-y-1.5">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500">Kendala:</span>
+                    <span className="font-bold text-slate-900 text-right">
+                      {activeOrder.issue_type}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500">Jalur Rute:</span>
+                    <span className="font-medium text-slate-800 text-right">
+                      {activeOrder.store_name
+                        ? `Singgah ${activeOrder.store_name}`
+                        : 'Langsung ke lokasi'}
+                      {activeOrder.total_km
+                        ? ` (${Number(activeOrder.total_km).toFixed(2)} km)`
+                        : ''}
+                    </span>
+                  </div>
+                  {activeOrder.notes && (
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500 shrink-0">Patokan:</span>
+                      <span className="text-slate-700 text-right">{activeOrder.notes}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="border-t border-slate-200/80 pt-3 flex items-center justify-between">
+                  <div>
+                    <div className="text-[11px] text-slate-500">Total Jasa &amp; Jarak</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">
+                      {activeOrder.store_name
+                        ? 'Harga part dibayar sesuai struk toko'
+                        : 'Tanpa biaya tersembunyi'}
+                    </div>
+                  </div>
+                  <div className="text-xl font-black text-slate-900">
+                    Rp {Number(activeOrder.total_cost || 0).toLocaleString('id-ID')}
+                  </div>
+                </div>
+              </div>
+
+              {/* Tombol Besar WhatsApp & Batalkan */}
+              <div className="space-y-2.5">
+                <a
+                  href={buildWhatsAppUrl(activeOrder)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
+                >
+                  <span>Chat WhatsApp Montir</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+
+                {activeOrder.order_status === 'PENDING' && (
+                  <button
+                    type="button"
+                    onClick={handleCancelActiveOrder}
+                    className="w-full py-3 px-4 rounded-2xl bg-white hover:bg-red-50 text-red-600 border border-slate-200 hover:border-red-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <XCircle className="w-4 h-4" />
+                    <span>Batalkan Panggilan</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            /* ================================================================
+               FORMULIR DARURAT 2 TAHAP (Guided Step Card)
+               ================================================================ */
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-md p-4 sm:p-6 space-y-4">
+              {/* Step Indicator Bar */}
+              <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-slate-100">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center ${
+                      formStep === 1
+                        ? 'bg-red-600 text-white'
+                        : 'bg-emerald-600 text-white'
+                    }`}
+                  >
+                    {formStep === 1 ? '1' : '✓'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setFormStep(1)}
+                    className={`text-xs font-bold ${
+                      formStep === 1 ? 'text-slate-900' : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    Kendala
+                  </button>
+                  <span className="text-slate-300">/</span>
+                  <span
+                    className={`w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center ${
+                      formStep === 2
+                        ? 'bg-red-600 text-white'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    2
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isOutsideCoverage}
+                    onClick={() => {
+                      if (!isOutsideCoverage) setFormStep(2);
+                    }}
+                    className={`text-xs font-bold disabled:opacity-45 disabled:cursor-not-allowed ${
+                      formStep === 2 ? 'text-slate-900' : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    Konfirmasi
+                  </button>
+                </div>
+
+                <span className="text-[11px] font-semibold text-slate-400">
+                  Langkah {formStep} dari 2
+                </span>
+              </div>
+
+              {/* Banner Peringatan Geofence jika titik berada di luar 4 zona layanan */}
+              {geofenceWarningBanner}
+
+              {formStep === 1 ? (
+                /* ------------------------------------------------------------
+                   LANGKAH 1: Pilih Kendala (Grid 2 Kolom Padat) & Opsi Onderdil
+                   ------------------------------------------------------------ */
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+                      <Wrench className="w-4 h-4 text-red-600 shrink-0" />
+                      <span>Pilih Kendala Motor</span>
+                    </h2>
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      Ketuk salah satu
+                    </span>
+                  </div>
+
+                  {/* Grid 2 Kolom Padat & Ergonomis dengan Deskripsi Singkat */}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {ISSUE_OPTIONS.map((issue) => {
+                      const Icon = issue.icon;
+                      const isSelected = selectedIssueId === issue.id;
+                      const isFullWidth = issue.id === 'mogok_stut';
+
+                      return (
+                        <button
+                          key={issue.id}
+                          type="button"
+                          onClick={() => setSelectedIssueId(issue.id)}
+                          className={`rounded-2xl text-left transition-all p-3 flex flex-col justify-between ${
+                            isFullWidth ? 'col-span-2' : ''
+                          } ${
+                            isSelected
+                              ? 'bg-red-50/90 ring-2 ring-red-600 text-slate-900 shadow-xs'
+                              : 'bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-slate-700'
+                          }`}
+                        >
+                          {isFullWidth ? (
+                            <>
+                              <div className="flex items-center justify-between gap-2 w-full">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <Icon
+                                    className={`w-4 h-4 shrink-0 ${
+                                      isSelected ? 'text-red-600' : 'text-slate-500'
+                                    }`}
+                                  />
+                                  <span className="font-bold text-xs text-slate-900 leading-tight">
+                                    {issue.label}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md shrink-0 ${
+                                    isSelected
+                                      ? 'bg-red-600 text-white'
+                                      : 'bg-white text-slate-600'
+                                  }`}
+                                >
+                                  {issue.feeTag}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-500 leading-snug mt-1 line-clamp-2">
+                                {issue.desc}
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <div>
+                                <div className="flex items-center justify-between gap-1.5 w-full">
+                                  <Icon
+                                    className={`w-4 h-4 shrink-0 ${
+                                      isSelected ? 'text-red-600' : 'text-slate-500'
+                                    }`}
+                                  />
+                                  <span
+                                    className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md shrink-0 ${
+                                      isSelected
+                                        ? 'bg-red-600 text-white'
+                                        : 'bg-white text-slate-600'
+                                    }`}
+                                  >
+                                    {issue.feeTag}
+                                  </span>
+                                </div>
+                                <div className="font-bold text-xs text-slate-900 leading-snug mt-1.5">
+                                  {issue.label}
+                                </div>
+                              </div>
+                              <p className="text-[11px] text-slate-500 leading-snug mt-1 line-clamp-2">
+                                {issue.desc}
+                              </p>
+                            </>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Opsi Mampir Toko Sparepart */}
+                  <div className="space-y-1.5 pt-0.5">
+                    <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                      <Store className="w-4 h-4 text-blue-600 shrink-0" />
+                      <span>Mampir Toko Sparepart (Opsional)</span>
+                    </label>
+                    <select
+                      value={selectedStoreId}
+                      onChange={(e) => setSelectedStoreId(e.target.value)}
+                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">Tanpa Tambahan Onderdil (Langsung ke Lokasi)</option>
+                      {storesWithDistance.map((st, idx) => (
+                        <option key={st.id} value={st.id}>
+                          {idx === 0 ? '★ Terdekat • ' : ''}
+                          {st.name} (~{st.distanceFromIncident.toFixed(2)} km)
+                        </option>
+                      ))}
+                    </select>
+
+                    {selectedStore && (
+                      <div className="p-2.5 rounded-2xl bg-blue-50/80 text-xs space-y-1">
+                        <div className="font-bold text-blue-900">
+                          Rute Singgah: Pos Montir → {selectedStore.name} → Anda
+                        </div>
+                        <div className="text-slate-600 text-[11px]">
+                          {selectedStore.address}
+                        </div>
+                        <div className="flex justify-between text-slate-700 pt-0.5 text-[11px]">
+                          <span>Est. Harga {selectedIssue.partName}:</span>
+                          <span className="font-bold text-blue-900">
+                            {selectedIssue.partPriceRange}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Tombol Utama Langkah 1 (Terkunci jika di luar 4 zona layanan) */}
+                  <button
+                    type="button"
+                    disabled={isOutsideCoverage}
+                    onClick={() => setFormStep(2)}
+                    className="w-full py-3.5 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:shadow-none"
+                  >
+                    <span>
+                      {isOutsideCoverage
+                        ? 'Pindahkan Pin ke Dalam Zona Layanan'
+                        : 'Lanjut Detail & Patokan'}
+                    </span>
+                    {!isOutsideCoverage && <ArrowRight className="w-4 h-4" />}
+                  </button>
+                </div>
+              ) : (
+                /* ------------------------------------------------------------
+                   LANGKAH 2: Patokan & Konfirmasi Panggilan
+                   ------------------------------------------------------------ */
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFormStep(1)}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 py-1 px-2 -ml-2 rounded-lg hover:bg-slate-100 transition-colors"
+                    >
+                      <ArrowLeft className="w-4 h-4" />
+                      <span>Ubah Kendala</span>
+                    </button>
+
+                    <span className="text-xs font-bold text-red-700 bg-red-50 px-2.5 py-1 rounded-full truncate max-w-[60%]">
+                      {selectedIssue.label}
+                    </span>
+                  </div>
+
+                  {/* Input Patokan / Merk Motor */}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-slate-800">
+                      Catatan Patokan / Merk Motor
+                    </label>
+                    <input
+                      type="text"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Contoh: Honda Beat Hitam, depan gerbang UBB"
+                      className="w-full px-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500"
+                    />
+                  </div>
+
+                  {/* Rincian Biaya Transparan */}
+                  <div className="bg-slate-50 rounded-2xl p-4 space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-blue-600" />
+                        <span>Rincian Tarif Transparan</span>
+                      </span>
+                      <span className="text-[11px] text-slate-500">Standar Bangka</span>
+                    </div>
+
+                    <div className="space-y-1.5 pt-1 text-slate-600">
+                      <div className="flex justify-between gap-2">
+                        <span>Montir Optimal:</span>
+                        <span className="font-bold text-slate-900 text-right">
+                          {dispatchCalculation.mechanic.name}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between gap-2">
+                        <span className="flex items-center gap-1">
+                          <Route className="w-3.5 h-3.5 text-slate-400" />
+                          <span>
+                            {selectedStore ? 'Total Rute Singgah:' : 'Jarak Jalur Jalan:'}
+                          </span>
+                        </span>
+                        <span className="font-mono font-bold text-slate-900">
+                          {dispatchCalculation.totalKm.toFixed(2)} km (~
+                          {dispatchCalculation.etaMinutes} mnt)
+                        </span>
+                      </div>
+
+                      {selectedStore && (
+                        <div className="pl-2 border-l-2 border-blue-300 space-y-0.5 text-[11px] text-slate-500">
+                          <div className="flex justify-between">
+                            <span>Pos Montir → Toko Part:</span>
+                            <span className="font-mono text-slate-700">
+                              {dispatchCalculation.leg1Km.toFixed(2)} km
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Toko Part → Lokasi Anda:</span>
+                            <span className="font-mono text-slate-700">
+                              {dispatchCalculation.leg2Km.toFixed(2)} km
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="border-t border-slate-200/80 pt-2.5 space-y-1.5">
+                      <div className="flex justify-between text-slate-600">
+                        <span>Tarif Dasar ({detectedZone.name.split(' - ')[0]}):</span>
+                        <span className="font-mono font-semibold text-slate-900">
+                          Rp {detectedZone.base_rate.toLocaleString('id-ID')}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>
+                          Tarif Jarak ({dispatchCalculation.totalKm.toFixed(2)} km):
+                        </span>
+                        <span className="font-mono font-semibold text-slate-900">
+                          Rp {dispatchCalculation.distanceCost.toLocaleString('id-ID')}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Biaya Jasa ({selectedIssue.label}):</span>
+                        <span className="font-mono font-semibold text-slate-900">
+                          Rp {selectedIssue.fee.toLocaleString('id-ID')}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="border-t border-slate-200 pt-3 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-[11px] font-medium text-slate-500">
+                          Total Estimasi Biaya
+                        </div>
+                        <div className="text-[10px] text-emerald-700 font-semibold">
+                          {selectedStore
+                            ? 'Harga part sesuai struk toko'
+                            : 'Bayar langsung ke montir'}
+                        </div>
+                      </div>
+                      <div className="text-2xl font-black text-slate-900 tracking-tight">
+                        Rp {dispatchCalculation.totalCost.toLocaleString('id-ID')}
+                      </div>
+                    </div>
+                  </div>
+
+                  {selectedStore && (
+                    <div className="p-3 rounded-2xl bg-blue-50/80 text-[11px] text-slate-700 flex items-start gap-2">
+                      <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                      <span>
+                        Estimasi biaya {selectedIssue.partName} ({selectedIssue.partPriceRange})
+                        dibayar terpisah sesuai nota resmi dari{' '}
+                        <strong className="text-slate-900">{selectedStore.name}</strong>.
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Tombol Aksi Utama SOS (Terkunci jika di luar 4 zona layanan) */}
+                  <button
+                    type="button"
+                    onClick={handleDispatchOrder}
+                    disabled={submitting || isOutsideCoverage}
+                    className="w-full py-4 px-4 rounded-2xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-extrabold text-sm tracking-wide shadow-lg shadow-red-600/20 flex items-center justify-center gap-2 transition-colors disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:shadow-none"
+                  >
+                    {submitting ? (
+                      <span>Menghubungkan Montir Terdekat...</span>
+                    ) : isOutsideCoverage ? (
+                      <span>Titik di Luar 4 Zona Layanan</span>
+                    ) : (
+                      <>
+                        <span>Panggil Mekanik &amp; Kirim WA</span>
+                        <Clock className="w-4 h-4" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -3,20 +3,92 @@ import EmergencyMap from '../components/Map/EmergencyMap.jsx';
 import { mapAPI, orderAPI, subscribeSharedSync } from '../services/api.js';
 import {
   Activity,
-  Clock,
-  CheckCircle2,
-  Wrench,
-  TrendingUp,
-  MapPin,
-  Search,
-  Store,
   RefreshCw,
+  Wrench,
+  Store,
+  MapPin,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  Shield,
+  TrendingUp,
+  Route,
+  Eye,
+  Phone,
 } from 'lucide-react';
+
+const DEFAULT_ZONES = [
+  {
+    id: 1,
+    name: 'Zona 1 - Kampus UBB & Balunijuk',
+    base_rate: 10000,
+    rate_per_km: 3000,
+    coords: [
+      [-2.077484, 106.085577],
+      [-2.060903, 106.088333],
+      [-2.050791, 106.081812],
+      [-2.049442, 106.075067],
+      [-2.033712, 106.054155],
+      [-2.054611, 106.054604],
+      [-2.066072, 106.032118],
+      [-2.076633, 106.027396],
+      [-2.085708, 106.041933],
+    ],
+  },
+  {
+    id: 2,
+    name: 'Zona 2 - Koridor Utara (Selindung - Gabek)',
+    base_rate: 13000,
+    rate_per_km: 3200,
+    coords: [
+      [-2.056544, 106.131487],
+      [-2.084583, 106.159203],
+      [-2.111500, 106.172900],
+      [-2.111500, 106.122500],
+      [-2.111500, 106.040814],
+      [-2.079454, 106.042183],
+      [-2.067828, 106.059975],
+      [-2.076719, 106.074346],
+      [-2.077745, 106.089401],
+      [-2.082190, 106.103430],
+      [-2.056202, 106.131830],
+    ],
+  },
+  {
+    id: 3,
+    name: 'Zona 3 - Pusat Kota (Tamansari - Rangkui - Gerunggang)',
+    base_rate: 15000,
+    rate_per_km: 3500,
+    coords: [
+      [-2.111500, 106.040814],
+      [-2.111500, 106.122500],
+      [-2.155200, 106.122500],
+      [-2.150234, 106.095902],
+      [-2.133137, 106.085980],
+      [-2.113648, 106.040814],
+    ],
+  },
+  {
+    id: 4,
+    name: 'Zona 4 - Koridor Timur & Selatan (Semabung - Bukit Intan - Air Itam)',
+    base_rate: 17000,
+    rate_per_km: 3800,
+    coords: [
+      [-2.111500, 106.122500],
+      [-2.111500, 106.172900],
+      [-2.131428, 106.183154],
+      [-2.151943, 106.179048],
+      [-2.161175, 106.155097],
+      [-2.155200, 106.122500],
+    ],
+  },
+];
 
 const FALLBACK_MECHANICS = [
   {
     id: 1,
     name: 'Pos Montir 1 - Balunijuk UBB (BSM)',
+    zone: 'Zona 1 - Kampus UBB & Balunijuk',
     phone: '0812-7182-9301',
     status: 'SIAGA',
     lat: -2.064500,
@@ -25,6 +97,7 @@ const FALLBACK_MECHANICS = [
   {
     id: 2,
     name: 'Pos Montir 2 - Selindung Baru (Wong Kito)',
+    zone: 'Zona 2 - Koridor Utara (Selindung - Gabek)',
     phone: '0813-6890-4412',
     status: 'SIAGA',
     lat: -2.097500,
@@ -33,6 +106,7 @@ const FALLBACK_MECHANICS = [
   {
     id: 3,
     name: 'Pos Montir 3 - Gabek Dua (Ahiung)',
+    zone: 'Zona 2 - Koridor Utara (Selindung - Gabek)',
     phone: '0821-7526-1096',
     status: 'SIAGA',
     lat: -2.099000,
@@ -40,26 +114,74 @@ const FALLBACK_MECHANICS = [
   },
   {
     id: 4,
-    name: 'Pos Montir 4 - Pangkalpinang Pusat (Adil)',
+    name: 'Pos Montir 4 - Pusat Kota Tamansari (Adil)',
+    zone: 'Zona 3 - Pusat Kota (Tamansari - Rangkui - Gerunggang)',
     phone: '0812-7499-6753',
     status: 'SIAGA',
     lat: -2.124000,
     lng: 106.111500,
   },
+  {
+    id: 5,
+    name: 'Pos Montir 5 - Kacang Pedang Gerunggang (Jaya Motor)',
+    zone: 'Zona 3 - Pusat Kota (Tamansari - Rangkui - Gerunggang)',
+    phone: '0852-6741-8820',
+    status: 'SIAGA',
+    lat: -2.118500,
+    lng: 106.098500,
+  },
+  {
+    id: 6,
+    name: 'Pos Montir 6 - Semabung & Bukit Intan (Sumber Rezeki Motor)',
+    zone: 'Zona 4 - Koridor Timur & Selatan (Semabung - Bukit Intan - Air Itam)',
+    phone: '0813-7319-4508',
+    status: 'SIAGA',
+    lat: -2.141500,
+    lng: 106.134500,
+  },
 ];
 
-const STATUS_FILTERS = ['Semua', 'PENDING', 'PROSES', 'SELESAI', 'BATAL'];
+const FALLBACK_STORES = [
+  {
+    id: 1,
+    name: 'Toko Sparepart Balunijuk (Ko Afong)',
+    address: 'Jl. Raya Balunijuk (Depan Apotik Fikri)',
+    lat: -2.064200,
+    lng: 106.073000,
+  },
+  {
+    id: 2,
+    name: 'Honda Babel Partshop Selindung',
+    address: 'Jl. Raya Pangkalpinang - Sungailiat',
+    lat: -2.098200,
+    lng: 106.107800,
+  },
+  {
+    id: 3,
+    name: 'Sumber Jaya Motor (Onderdil Pusat Kota)',
+    address: 'Jl. Masjid Jamik / Tamansari, Pusat Kota Pangkalpinang',
+    lat: -2.126500,
+    lng: 106.113500,
+  },
+  {
+    id: 4,
+    name: 'Cahaya Jaya Motor Semabung',
+    address: 'Jl. Depati Hamzah No.3A, Semabung Baru',
+    lat: -2.138500,
+    lng: 106.128000,
+  },
+];
 
 export default function AdminMonitoring() {
   const [mechanics, setMechanics] = useState(FALLBACK_MECHANICS);
-  const [stores, setStores] = useState([]);
-  const [zones, setZones] = useState([]);
+  const [stores, setStores] = useState(FALLBACK_STORES);
+  const [zones, setZones] = useState(DEFAULT_ZONES);
   const [orders, setOrders] = useState([]);
 
-  const [selectedOrderId, setSelectedOrderId] = useState(null);
-  const [statusFilter, setStatusFilter] = useState('Semua');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [focusedOrderId, setFocusedOrderId] = useState(null);
+  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'SELESAI'
   const [loading, setLoading] = useState(false);
+  const [statusBanner, setStatusBanner] = useState('');
 
   const loadMonitoringData = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -71,13 +193,25 @@ export default function AdminMonitoring() {
 
       if (mapRes.data?.success && mapRes.data.data) {
         if (mapRes.data.data.mechanics?.length) {
-          setMechanics(mapRes.data.data.mechanics);
+          setMechanics(
+            mapRes.data.data.mechanics.map((m) => {
+              const meta = FALLBACK_MECHANICS.find((f) => Number(f.id) === Number(m.id));
+              return { ...meta, ...m };
+            })
+          );
         }
         if (mapRes.data.data.stores?.length) {
-          setStores(mapRes.data.data.stores);
+          setStores(
+            mapRes.data.data.stores.map((s) => {
+              const meta = FALLBACK_STORES.find((f) => Number(f.id) === Number(s.id));
+              return { ...meta, ...s };
+            })
+          );
         }
-        if (mapRes.data.data.zones?.length) {
+        if (mapRes.data.data.zones?.length >= DEFAULT_ZONES.length) {
           setZones(mapRes.data.data.zones);
+        } else {
+          setZones(DEFAULT_ZONES);
         }
       }
 
@@ -85,7 +219,7 @@ export default function AdminMonitoring() {
         setOrders(ordersRes.data.orders);
       }
     } catch (err) {
-      console.warn('Gagal menyinkronkan data Monitoring GIS:', err);
+      console.warn('Gagal memuat data monitoring GIS:', err);
     } finally {
       if (!silent) setLoading(false);
     }
@@ -99,380 +233,494 @@ export default function AdminMonitoring() {
     return unsubscribe;
   }, [loadMonitoringData]);
 
-  // Kalkulasi KPI Dashboard secara Real-Time
-  const kpiStats = useMemo(() => {
-    const totalIncidents = orders.length;
-    const pendingCount = orders.filter((o) => o.order_status === 'PENDING').length;
-    const prosesCount = orders.filter((o) => o.order_status === 'PROSES').length;
-    const selesaiCount = orders.filter((o) => o.order_status === 'SELESAI').length;
+  // Statistik KPI Real-time
+  const metrics = useMemo(() => {
+    const activeList = orders.filter(
+      (o) => o.order_status === 'PENDING' || o.order_status === 'PROSES'
+    );
+    const completedList = orders.filter((o) => o.order_status === 'SELESAI');
+    const totalRevenue = completedList.reduce(
+      (sum, o) => sum + Number(o.total_cost || 0),
+      0
+    );
     const siagaCount = mechanics.filter(
       (m) => !m.status || m.status === 'SIAGA'
     ).length;
 
-    const totalRevenue = orders
-      .filter((o) => o.order_status !== 'BATAL')
-      .reduce((acc, item) => acc + Number(item.total_cost || 0), 0);
-
     return {
-      totalIncidents,
-      ongoingCount: pendingCount + prosesCount,
-      pendingCount,
-      prosesCount,
-      selesaiCount,
+      totalOrders: orders.length,
+      activeCount: activeList.length,
+      completedCount: completedList.length,
+      totalRevenue,
       siagaCount,
       totalMechanics: mechanics.length,
-      totalRevenue,
     };
   }, [orders, mechanics]);
 
-  // Order yang ditampilkan rutenya pada peta monitoring
-  const activeMapOrder = useMemo(() => {
-    if (selectedOrderId !== null) {
-      const manualMatch = orders.find(
-        (o) => Number(o.order_id) === Number(selectedOrderId)
-      );
-      if (manualMatch) return manualMatch;
+  // Pesanan yang ditampilkan pada peta pengawasan GIS
+  const monitoredOrder = useMemo(() => {
+    if (focusedOrderId !== null) {
+      const exact = orders.find((o) => Number(o.order_id) === Number(focusedOrderId));
+      if (exact) return exact;
     }
-    const ongoing = orders.find(
-      (o) => o.order_status === 'PENDING' || o.order_status === 'PROSES'
+    return (
+      orders.find(
+        (o) => o.order_status === 'PENDING' || o.order_status === 'PROSES'
+      ) || null
     );
-    return ongoing || orders[0] || null;
-  }, [orders, selectedOrderId]);
+  }, [focusedOrderId, orders]);
 
-  // Filter tabel log panggilan darurat
   const filteredOrders = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return orders.filter((ord) => {
-      const matchStatus =
-        statusFilter === 'Semua' || ord.order_status === statusFilter;
-      if (!matchStatus) return false;
+    if (statusFilter === 'ACTIVE') {
+      return orders.filter(
+        (o) => o.order_status === 'PENDING' || o.order_status === 'PROSES'
+      );
+    }
+    if (statusFilter === 'SELESAI') {
+      return orders.filter((o) => o.order_status === 'SELESAI');
+    }
+    return orders;
+  }, [orders, statusFilter]);
 
-      if (!q) return true;
-      const haystack = [
-        `#${ord.order_id}`,
-        ord.customer_name,
-        ord.customer_phone,
-        ord.issue_type,
-        ord.notes,
-        ord.mechanic_name,
-        ord.store_name,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
+  const handleToggleMechanicStatus = async (mech) => {
+    const orderCycle = ['SIAGA', 'SIBUK', 'OFFLINE'];
+    const currentIdx = orderCycle.indexOf(mech.status || 'SIAGA');
+    const nextStatus = orderCycle[(currentIdx + 1) % orderCycle.length];
 
-      return haystack.includes(q);
-    });
-  }, [orders, statusFilter, searchQuery]);
+    await mapAPI.updateMechanicStatus(mech.id, nextStatus);
+    setStatusBanner(`Status ${mech.name} diubah menjadi ${nextStatus}.`);
+    await loadMonitoringData(true);
+  };
 
   const getStatusBadgeStyle = (status) => {
     switch (status) {
       case 'PENDING':
-        return 'bg-red-500/20 text-red-300 border-red-500/40';
+        return 'bg-rose-500/15 text-rose-300';
       case 'PROSES':
-        return 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+        return 'bg-amber-500/15 text-amber-300';
       case 'SELESAI':
-        return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+        return 'bg-emerald-500/15 text-emerald-300';
       default:
-        return 'bg-slate-700 text-slate-300 border-slate-600';
+        return 'bg-slate-800 text-slate-400';
     }
+  };
+
+  const getMechStatusBadge = (status) => {
+    if (status === 'SIBUK') {
+      return 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25';
+    }
+    if (status === 'OFFLINE') {
+      return 'bg-slate-800 text-slate-400 hover:bg-slate-700';
+    }
+    return 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25';
+  };
+
+  const getZoneAccent = (zoneText, zoneId) => {
+    const text = String(zoneText || '');
+    if (zoneId === 4 || text.includes('Zona 4')) {
+      return { dot: 'bg-violet-500', text: 'text-violet-400' };
+    }
+    if (zoneId === 3 || text.includes('Zona 3')) {
+      return { dot: 'bg-amber-500', text: 'text-amber-400' };
+    }
+    if (zoneId === 2 || text.includes('Zona 2')) {
+      return { dot: 'bg-sky-500', text: 'text-sky-400' };
+    }
+    return { dot: 'bg-emerald-500', text: 'text-emerald-400' };
   };
 
   return (
     <div className="space-y-5">
-      {/* Top 5 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-        <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Total Insiden</span>
-            <Activity className="w-4 h-4 text-blue-400" />
-          </div>
-          <div className="mt-2">
-            <div className="text-2xl font-black text-white">
-              {kpiStats.totalIncidents}
+      {/* Header Monitoring GIS (Minimalist Dark Slate) */}
+      <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl p-5 sm:p-6 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-sky-400 shrink-0">
+              <Activity className="w-5 h-5" />
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              Tercatat di MySQL Spasial
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Sedang Ditangani</span>
-            <Clock className="w-4 h-4 text-amber-400" />
-          </div>
-          <div className="mt-2">
-            <div className="text-2xl font-black text-amber-400">
-              {kpiStats.ongoingCount}
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              {kpiStats.prosesCount} proses, {kpiStats.pendingCount} antre
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Selesai Ditangani</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="mt-2">
-            <div className="text-2xl font-black text-emerald-400">
-              {kpiStats.selesaiCount}
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              Berhasil diperbaiki
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Montir Siaga</span>
-            <Wrench className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="mt-2">
-            <div className="text-2xl font-black text-emerald-400">
-              {kpiStats.siagaCount} / {kpiStats.totalMechanics} Pos
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              Siap di-dispatch
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Akumulasi Tarif</span>
-            <TrendingUp className="w-4 h-4 text-rose-400" />
-          </div>
-          <div className="mt-2">
-            <div className="text-2xl font-black text-white">
-              Rp {kpiStats.totalRevenue.toLocaleString('id-ID')}
-            </div>
-            <div className="text-[11px] text-emerald-400 mt-0.5">
-              Non-batal (Tarif pasti)
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Spatial Distribution Map Card */}
-      <div className="bg-slate-800/80 border border-slate-700 rounded-3xl p-5 shadow-xl space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold text-white">
-            <MapPin className="w-4 h-4 text-red-400 shrink-0" />
-            <span>Sebaran Geografis Insiden & Pos Montir (MySQL Spatial SRID 4326)</span>
-            <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
-              Live Sync
+            <h1 className="text-xl sm:text-2xl font-black text-slate-100 tracking-tight">
+              Pusat Pengawasan Spasial GIS
+            </h1>
+            <span className="px-2.5 py-0.5 rounded-md bg-slate-800 text-[10px] font-bold text-slate-300 uppercase tracking-wider">
+              4 Zona • 6 Posko • 4 Toko
             </span>
           </div>
+          <p className="text-xs sm:text-sm text-slate-400 mt-1.5 max-w-2xl">
+            Pemantauan sebaran zona geofence Pangkalpinang–Balunijuk, kesiagaan armada bengkel motor, serta pergerakan rute panggilan darurat secara real-time.
+          </p>
+        </div>
 
+        <button
+          type="button"
+          onClick={() => loadMonitoringData(false)}
+          disabled={loading}
+          className="px-4 py-2.5 rounded-2xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-slate-100 flex items-center gap-2 self-start md:self-auto transition-colors shrink-0"
+        >
+          <RefreshCw className={`w-4 h-4 text-sky-400 ${loading ? 'animate-spin' : ''}`} />
+          <span>Sinkronkan Peta GIS</span>
+        </button>
+      </div>
+
+      {/* Notifikasi Status */}
+      {statusBanner && (
+        <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-slate-200 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
-            {activeMapOrder && (
-              <span className="text-[11px] font-mono text-slate-300 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-700">
-                Sorotan Rute: <strong className="text-white">#{activeMapOrder.order_id}</strong> ({activeMapOrder.order_status})
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => loadMonitoringData(false)}
-              disabled={loading}
-              className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-slate-200 flex items-center gap-1 transition-colors"
-              title="Sinkronkan ulang manual"
-            >
-              <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
-              <span>Sync</span>
-            </button>
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{statusBanner}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStatusBanner('')}
+            className="text-slate-400 hover:text-white font-bold px-1.5"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-slate-900/90 border border-slate-800/80 rounded-2xl p-4">
+          <div className="flex items-center justify-between text-slate-400 text-xs">
+            <span>Armada Montir Siaga</span>
+            <Wrench className="w-4 h-4 text-emerald-400" />
+          </div>
+          <div className="text-2xl font-black text-slate-100 mt-1.5">
+            {metrics.siagaCount}{' '}
+            <span className="text-sm font-semibold text-slate-500">
+              / {metrics.totalMechanics} Pos
+            </span>
+          </div>
+          <div className="text-[11px] text-emerald-400 mt-1 font-medium">
+            Tersebar di Zona 1, 2, 3 &amp; 4
           </div>
         </div>
 
-        <EmergencyMap
-          incidentPoint={
-            activeMapOrder
-              ? {
-                  lat: Number(activeMapOrder.incident_lat),
-                  lng: Number(activeMapOrder.incident_lng),
-                }
-              : null
-          }
-          mechanics={mechanics}
-          stores={stores}
-          zones={zones}
-          routeLine={activeMapOrder?.route_line || []}
-          isDraggable={false}
-          height="450px"
-          activeOrder={activeMapOrder}
-        />
+        <div className="bg-slate-900/90 border border-slate-800/80 rounded-2xl p-4">
+          <div className="flex items-center justify-between text-slate-400 text-xs">
+            <span>Panggilan Aktif</span>
+            <AlertTriangle
+              className={`w-4 h-4 ${
+                metrics.activeCount > 0 ? 'text-amber-400' : 'text-slate-500'
+              }`}
+            />
+          </div>
+          <div
+            className={`text-2xl font-black mt-1.5 ${
+              metrics.activeCount > 0 ? 'text-amber-300' : 'text-slate-100'
+            }`}
+          >
+            {metrics.activeCount}
+          </div>
+          <div className="text-[11px] text-slate-400 mt-1">
+            Status PENDING &amp; PROSES
+          </div>
+        </div>
+
+        <div className="bg-slate-900/90 border border-slate-800/80 rounded-2xl p-4">
+          <div className="flex items-center justify-between text-slate-400 text-xs">
+            <span>Penanganan Selesai</span>
+            <Shield className="w-4 h-4 text-emerald-400" />
+          </div>
+          <div className="text-2xl font-black text-slate-100 mt-1.5">
+            {metrics.completedCount}{' '}
+            <span className="text-sm font-semibold text-slate-500">
+              / {metrics.totalOrders}
+            </span>
+          </div>
+          <div className="text-[11px] text-slate-400 mt-1">
+            Total riwayat tercatat
+          </div>
+        </div>
+
+        <div className="bg-slate-900/90 border border-slate-800/80 rounded-2xl p-4">
+          <div className="flex items-center justify-between text-slate-400 text-xs">
+            <span>Akumulasi Jasa Selesai</span>
+            <TrendingUp className="w-4 h-4 text-emerald-400" />
+          </div>
+          <div className="text-xl sm:text-2xl font-black text-emerald-400 mt-1.5 truncate">
+            Rp {metrics.totalRevenue.toLocaleString('id-ID')}
+          </div>
+          <div className="text-[11px] text-slate-400 mt-1">
+            Di luar nota part toko
+          </div>
+        </div>
       </div>
 
-      {/* Emergency Dispatch Log Table */}
-      <div className="bg-slate-800/80 border border-slate-700 rounded-3xl p-5 shadow-xl space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm sm:text-base font-extrabold text-white">
-              Log Panggilan Darurat Lapangan
-            </h2>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Klik salah satu baris untuk menampilkan rute spasial posko ke titik mogok pada peta di atas
-            </p>
+      {/* Main Monitoring Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Live Dark Geospatial Map (7 Cols) */}
+        <div className="lg:col-span-7 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+            <div className="flex items-center gap-2 font-bold text-slate-200">
+              <MapPin className="w-4 h-4 text-sky-400" />
+              <span>Peta Sebaran Zona Geofence, Posko &amp; Rute Aktif</span>
+            </div>
+            {monitoredOrder ? (
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-amber-300 font-bold">
+                  Sorotan: Order #{monitoredOrder.order_id}
+                </span>
+                {focusedOrderId !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setFocusedOrderId(null)}
+                    className="text-[11px] text-slate-400 hover:text-white underline"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            ) : (
+              <span className="text-[11px] text-slate-400">
+                Menampilkan seluruh wilayah operasi
+              </span>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Search Input */}
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari pelanggan / montir / kendala..."
-                className="pl-8 pr-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 w-56"
-              />
+          <EmergencyMap
+            incidentPoint={
+              monitoredOrder
+                ? {
+                    lat: Number(monitoredOrder.incident_lat),
+                    lng: Number(monitoredOrder.incident_lng),
+                  }
+                : null
+            }
+            mechanics={mechanics}
+            stores={stores}
+            zones={zones}
+            routeLine={monitoredOrder?.route_line || []}
+            routeLegs={monitoredOrder?.route_legs || null}
+            isDraggable={false}
+            height="clamp(360px, 52vh, 500px)"
+            activeOrder={monitoredOrder}
+            theme="dark"
+          />
+
+          {monitoredOrder && (
+            <div className="bg-slate-900/90 border border-slate-800/80 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div className="space-y-0.5 min-w-0">
+                <div className="font-bold text-slate-100 truncate">
+                  #{monitoredOrder.order_id} • {monitoredOrder.customer_name} (
+                  {monitoredOrder.issue_type})
+                </div>
+                <div className="text-[11px] text-slate-400 truncate">
+                  {monitoredOrder.mechanic_name}
+                  {monitoredOrder.store_name ? ` → Singgah ${monitoredOrder.store_name}` : ''}
+                  {monitoredOrder.total_km
+                    ? ` • ${Number(monitoredOrder.total_km).toFixed(2)} km`
+                    : ''}
+                </div>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase self-start sm:self-center shrink-0 ${getStatusBadgeStyle(
+                  monitoredOrder.order_status
+                )}`}
+              >
+                {monitoredOrder.order_status}
+              </span>
+            </div>
+          )}
+
+          {/* Ringkasan 4 Zona Geofence & Tarif */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {zones.map((z) => {
+              const accent = getZoneAccent(z.name, Number(z.id));
+              return (
+                <div
+                  key={z.id}
+                  className="bg-slate-900/90 border border-slate-800/80 rounded-2xl px-3.5 py-3 flex items-start gap-2.5 text-xs"
+                >
+                  <span className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${accent.dot}`} />
+                  <div className="min-w-0">
+                    <div className={`font-bold truncate ${accent.text}`}>{z.name}</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5 font-mono">
+                      Dasar Rp {Number(z.base_rate).toLocaleString('id-ID')} • Rp{' '}
+                      {Number(z.rate_per_km).toLocaleString('id-ID')}/km
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right: Armada Posko & Toko Rekanan (5 Cols) */}
+        <div className="lg:col-span-5 space-y-4">
+          {/* Daftar 6 Posko Bengkel Motor */}
+          <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl p-5 shadow-lg space-y-3.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
+                <Wrench className="w-4 h-4 text-emerald-400" />
+                <span>Status Armada Bengkel ({mechanics.length})</span>
+              </div>
+              <span className="text-[10px] text-slate-400">Ketuk status untuk ubah</span>
             </div>
 
-            {/* Status Filter Pills */}
-            <div className="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-700 text-[11px]">
-              {STATUS_FILTERS.map((st) => {
-                const isSelected = statusFilter === st;
+            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+              {mechanics.map((m) => {
+                const zoneAccent = getZoneAccent(m.zone);
                 return (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setStatusFilter(st)}
-                    className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
-                      isSelected
-                        ? 'bg-blue-600 text-white'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
+                  <div
+                    key={m.id}
+                    className="p-3 rounded-2xl bg-slate-950/60 flex items-center justify-between gap-2.5"
                   >
-                    {st}
-                  </button>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-100 truncate">
+                        {m.name}
+                      </div>
+                      <div className={`text-[10px] truncate mt-0.5 font-medium ${zoneAccent.text}`}>
+                        {m.zone || 'Wilayah Bangka'}
+                      </div>
+                      <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1 mt-0.5">
+                        <Phone className="w-2.5 h-2.5 text-emerald-400" />
+                        <span>{m.phone}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleMechanicStatus(m)}
+                      className={`px-3 py-1.5 rounded-xl text-[10px] font-extrabold uppercase shrink-0 transition-colors ${getMechStatusBadge(
+                        m.status
+                      )}`}
+                      title="Klik untuk mengganti status posko"
+                    >
+                      {m.status || 'SIAGA'}
+                    </button>
+                  </div>
                 );
               })}
             </div>
           </div>
+
+          {/* Daftar 4 Toko Sparepart Motor */}
+          <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl p-5 shadow-lg space-y-3.5">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
+              <Store className="w-4 h-4 text-sky-400" />
+              <span>Toko Sparepart Rekanan ({stores.length})</span>
+            </div>
+
+            <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+              {stores.map((st) => (
+                <div key={st.id} className="p-3 rounded-2xl bg-slate-950/60 text-xs">
+                  <div className="font-bold text-slate-100">{st.name}</div>
+                  <div className="text-[11px] text-slate-400 mt-0.5">{st.address}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Log Operasional Panggilan Darurat */}
+      <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl p-5 shadow-lg space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
+            <Route className="w-4 h-4 text-amber-400" />
+            <span>Log Panggilan &amp; Rute Disposisi</span>
+          </div>
+
+          <div className="flex items-center gap-1 bg-slate-950/80 p-1 rounded-xl text-xs self-start sm:self-auto">
+            {[
+              { id: 'ALL', label: `Semua (${orders.length})` },
+              { id: 'ACTIVE', label: `Aktif (${metrics.activeCount})` },
+              { id: 'SELESAI', label: `Selesai (${metrics.completedCount})` },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
+                  statusFilter === tab.id
+                    ? 'bg-slate-800 text-white'
+                    : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Responsive Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-slate-700 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                <th className="py-3 px-3">Order ID</th>
-                <th className="py-3 px-3">Pelanggan</th>
-                <th className="py-3 px-3">Kendala & Patokan</th>
-                <th className="py-3 px-3">Montir Penanganan</th>
-                <th className="py-3 px-3">Toko Onderdil</th>
-                <th className="py-3 px-3">Koordinat</th>
-                <th className="py-3 px-3">Tarif</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-3 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-700/60">
-              {filteredOrders.length > 0 ? (
-                filteredOrders.map((ord) => {
-                  const isActiveOnMap =
-                    activeMapOrder &&
-                    Number(activeMapOrder.order_id) === Number(ord.order_id);
-                  return (
-                    <tr
-                      key={ord.order_id}
-                      onClick={() => setSelectedOrderId(ord.order_id)}
-                      className={`cursor-pointer transition-colors ${
-                        isActiveOnMap
-                          ? 'bg-blue-950/35'
-                          : 'hover:bg-slate-900/60'
-                      }`}
-                    >
-                      <td className="py-3.5 px-3 font-mono font-bold text-white whitespace-nowrap">
-                        #{ord.order_id}
-                      </td>
-                      <td className="py-3.5 px-3">
-                        <div className="font-bold text-white">
-                          {ord.customer_name}
-                        </div>
-                        <div className="text-[11px] font-mono text-slate-400">
-                          {ord.customer_phone}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-3">
-                        <div className="font-bold text-amber-300">
-                          {ord.issue_type}
-                        </div>
-                        <div className="text-[11px] text-slate-400 max-w-[200px] truncate">
-                          {ord.notes || 'Tanpa catatan patokan'}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-3">
-                        <div className="font-semibold text-slate-200">
-                          {ord.mechanic_name}
-                        </div>
-                        <div className="text-[11px] font-mono text-slate-400">
-                          {ord.mechanic_phone}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-3">
-                        {ord.store_name ? (
-                          <div className="flex items-center gap-1.5 text-blue-300 font-medium">
-                            <Store className="w-3.5 h-3.5 shrink-0" />
-                            <span>{ord.store_name}</span>
-                          </div>
-                        ) : (
-                          <span className="text-slate-500">Langsung ke lokasi</span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-3 font-mono text-[11px] text-slate-300 whitespace-nowrap">
-                        {Number(ord.incident_lat).toFixed(4)},
-                        <br />
-                        {Number(ord.incident_lng).toFixed(4)}
-                      </td>
-                      <td className="py-3.5 px-3 font-bold text-emerald-400 whitespace-nowrap">
-                        Rp {Number(ord.total_cost || 0).toLocaleString('id-ID')}
-                      </td>
-                      <td className="py-3.5 px-3 whitespace-nowrap">
-                        <span
-                          className={`px-2.5 py-1 rounded-md text-[10px] font-extrabold uppercase border ${getStatusBadgeStyle(
-                            ord.order_status
-                          )}`}
-                        >
-                          {ord.order_status}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedOrderId(ord.order_id);
-                          }}
-                          className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
-                            isActiveOnMap
-                              ? 'bg-blue-600 text-white shadow-sm'
-                              : 'bg-slate-700 hover:bg-slate-600 text-slate-200'
-                          }`}
-                        >
-                          {isActiveOnMap ? 'Aktif di Peta' : 'Lihat Rute'}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td
-                    colSpan={9}
-                    className="py-8 text-center text-xs text-slate-400"
-                  >
-                    Tidak ada catatan panggilan darurat yang sesuai dengan filter saat ini.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        {filteredOrders.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {filteredOrders.map((ord) => {
+              const isFocused =
+                monitoredOrder && Number(monitoredOrder.order_id) === Number(ord.order_id);
+              return (
+                <div
+                  key={ord.order_id}
+                  onClick={() => setFocusedOrderId(ord.order_id)}
+                  className={`p-4 rounded-2xl cursor-pointer transition-colors space-y-2.5 ${
+                    isFocused
+                      ? 'bg-slate-950/90 ring-1 ring-sky-500/60'
+                      : 'bg-slate-950/55 hover:bg-slate-950/80'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-extrabold text-slate-100">
+                        #{ord.order_id} • {ord.customer_name}
+                      </div>
+                      <div className="text-[11px] text-amber-300 font-semibold mt-0.5">
+                        {ord.issue_type}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${getStatusBadgeStyle(
+                          ord.order_status
+                        )}`}
+                      >
+                        {ord.order_status}
+                      </span>
+                      <span
+                        className="p-1.5 rounded-lg bg-slate-800/80 text-slate-300"
+                        title="Lihat rute di peta"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="text-[11px] text-slate-400 space-y-0.5">
+                    <div>Montir: {ord.mechanic_name}</div>
+                    <div>
+                      Rute:{' '}
+                      {ord.store_name
+                        ? `Singgah ${ord.store_name}`
+                        : 'Langsung ke lokasi'}
+                      {ord.total_km ? ` • ${Number(ord.total_km).toFixed(2)} km` : ''}
+                      {ord.eta_minutes ? ` (~${ord.eta_minutes} mnt)` : ''}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-800/70 flex items-center justify-between text-xs">
+                    <span className="text-slate-400 flex items-center gap-1 text-[11px]">
+                      <Clock className="w-3 h-3" />
+                      {ord.created_at
+                        ? new Date(ord.created_at).toLocaleTimeString('id-ID', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : '-'}
+                    </span>
+                    <span className="font-black text-emerald-400">
+                      Rp {Number(ord.total_cost || 0).toLocaleString('id-ID')}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="py-8 text-center text-xs text-slate-500">
+            Belum ada data panggilan darurat pada filter ini.
+          </div>
+        )}
       </div>
     </div>
   );

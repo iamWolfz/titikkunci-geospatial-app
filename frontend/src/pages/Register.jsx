@@ -39,29 +39,31 @@ export default function Register({ setActivePage }) {
   };
 
   return (
-    <div className="max-w-md mx-auto py-8">
-      <div className="bg-slate-800/90 border border-slate-700/80 rounded-3xl p-6 sm:p-8 shadow-2xl">
+    <div className="max-w-md mx-auto py-4 sm:py-8">
+      <div className="bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-8 shadow-md">
         {/* Header */}
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-red-600 to-rose-600 shadow-lg shadow-red-500/30 mb-3">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-red-600 shadow-sm mb-3">
             <UserPlus className="w-7 h-7 text-white" />
           </div>
-          <h2 className="text-xl font-bold text-white tracking-tight">Daftar Akun Pelanggan</h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
+            Daftar Akun Pelanggan
+          </h2>
+          <p className="text-xs text-slate-600 mt-1">
             Dapatkan bantuan montir motor darurat kapan pun motor Anda mogok di jalan.
           </p>
         </div>
 
         {errorMessage && (
-          <div className="mb-4 p-3 rounded-xl bg-red-900/40 border border-red-700/60 text-red-200 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+          <div className="mb-4 p-3.5 rounded-2xl bg-red-50 text-red-800 text-xs flex items-center gap-2 font-medium">
+            <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {successMessage && (
-          <div className="mb-4 p-3 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-xs flex items-center gap-2">
-            <CheckCircle className="w-4 h-4 shrink-0 text-emerald-400" />
+          <div className="mb-4 p-3.5 rounded-2xl bg-emerald-50 text-emerald-800 text-xs flex items-center gap-2 font-medium">
+            <CheckCircle className="w-4 h-4 shrink-0 text-emerald-600" />
             <span>{successMessage}</span>
           </div>
         )}
@@ -69,11 +71,11 @@ export default function Register({ setActivePage }) {
         {/* Form */}
         <form onSubmit={handleRegister} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+            <label className="block text-xs font-bold text-slate-800 mb-1.5">
               Nama Lengkap / Identitas
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                 <User className="w-4 h-4" />
               </div>
               <input
@@ -81,18 +83,18 @@ export default function Register({ setActivePage }) {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Contoh: Achmad Daffa (Mahasiswa UBB)"
-                className="w-full pl-9 pr-4 py-2.5 bg-slate-900/80 border border-slate-700 rounded-xl text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
+                className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
                 required
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+            <label className="block text-xs font-bold text-slate-800 mb-1.5">
               Nomor WhatsApp / HP Aktif
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                 <Phone className="w-4 h-4" />
               </div>
               <input
@@ -100,11 +102,11 @@ export default function Register({ setActivePage }) {
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
                 placeholder="Contoh: 081278901234"
-                className="w-full pl-9 pr-4 py-2.5 bg-slate-900/80 border border-slate-700 rounded-xl text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
+                className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
                 required
               />
             </div>
-            <p className="text-[11px] text-slate-400 mt-1">
+            <p className="text-[11px] text-slate-500 mt-1.5">
               Montir akan menghubungi nomor ini saat menuju titik mogok Anda.
             </p>
           </div>
@@ -112,7 +114,7 @@ export default function Register({ setActivePage }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 transition-colors shadow-lg shadow-red-900/40 flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full py-3.5 px-4 rounded-2xl font-bold text-sm text-white bg-red-600 hover:bg-red-700 active:bg-red-800 transition-colors shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {loading ? (
               <span>Menyimpan Data Pelanggan...</span>
@@ -125,12 +127,12 @@ export default function Register({ setActivePage }) {
           </button>
         </form>
 
-        <div className="mt-6 text-center text-xs text-slate-400 border-t border-slate-700/60 pt-4">
+        <div className="mt-6 text-center text-xs text-slate-600 border-t border-slate-100 pt-4">
           Sudah terdaftar sebelumnya?{' '}
           <button
             type="button"
             onClick={() => setActivePage('login')}
-            className="text-red-400 hover:text-red-300 font-bold underline transition-colors"
+            className="text-red-600 hover:text-red-700 font-bold underline transition-colors"
           >
             Masuk ke Akun
           </button>
