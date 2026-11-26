@@ -357,7 +357,7 @@ export default function AdminMonitoring() {
   return (
     <div className="space-y-5">
       {/* Header Monitoring GIS (Minimalist Dark Slate) */}
-      <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl p-5 sm:p-6 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-slate-900 border border-slate-700/70 rounded-3xl p-5 sm:p-6 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-sky-400 shrink-0">
@@ -405,7 +405,7 @@ export default function AdminMonitoring() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-slate-900/90 border border-slate-800/80 rounded-2xl p-4">
+        <div className="bg-slate-900 border border-slate-700/70 rounded-2xl p-4">
           <div className="flex items-center justify-between text-slate-400 text-xs">
             <span>Armada Montir Siaga</span>
             <Wrench className="w-4 h-4 text-emerald-400" />
@@ -421,7 +421,7 @@ export default function AdminMonitoring() {
           </div>
         </div>
 
-        <div className="bg-slate-900/90 border border-slate-800/80 rounded-2xl p-4">
+        <div className="bg-slate-900 border border-slate-700/70 rounded-2xl p-4">
           <div className="flex items-center justify-between text-slate-400 text-xs">
             <span>Panggilan Aktif</span>
             <AlertTriangle
@@ -442,7 +442,7 @@ export default function AdminMonitoring() {
           </div>
         </div>
 
-        <div className="bg-slate-900/90 border border-slate-800/80 rounded-2xl p-4">
+        <div className="bg-slate-900 border border-slate-700/70 rounded-2xl p-4">
           <div className="flex items-center justify-between text-slate-400 text-xs">
             <span>Penanganan Selesai</span>
             <Shield className="w-4 h-4 text-emerald-400" />
@@ -458,12 +458,12 @@ export default function AdminMonitoring() {
           </div>
         </div>
 
-        <div className="bg-slate-900/90 border border-slate-800/80 rounded-2xl p-4">
+        <div className="bg-slate-900 border border-slate-700/70 rounded-2xl p-4">
           <div className="flex items-center justify-between text-slate-400 text-xs">
             <span>Akumulasi Jasa Selesai</span>
             <TrendingUp className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-xl sm:text-2xl font-black text-emerald-400 mt-1.5 truncate">
+          <div className="text-xl sm:text-2xl font-black text-emerald-300 mt-1.5 truncate">
             Rp {metrics.totalRevenue.toLocaleString('id-ID')}
           </div>
           <div className="text-[11px] text-slate-400 mt-1">
@@ -524,9 +524,9 @@ export default function AdminMonitoring() {
           />
 
           {monitoredOrder && (
-            <div className="bg-slate-900/90 border border-slate-800/80 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="bg-slate-900 border border-slate-700/70 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <div className="space-y-0.5 min-w-0">
-                <div className="font-bold text-slate-100 truncate">
+                <div className="text-sm font-bold text-slate-50 truncate">
                   #{monitoredOrder.order_id} • {monitoredOrder.customer_name} (
                   {monitoredOrder.issue_type})
                 </div>
@@ -555,7 +555,7 @@ export default function AdminMonitoring() {
               return (
                 <div
                   key={z.id}
-                  className="bg-slate-900/90 border border-slate-800/80 rounded-2xl px-3.5 py-3 flex items-start gap-2.5 text-xs"
+                  className="bg-slate-900 border border-slate-700/70 rounded-2xl px-3.5 py-3 flex items-start gap-2.5 text-xs"
                 >
                   <span className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${accent.dot}`} />
                   <div className="min-w-0">
@@ -574,7 +574,7 @@ export default function AdminMonitoring() {
         {/* Right: Armada Posko & Toko Rekanan (5 Cols) */}
         <div className="lg:col-span-5 space-y-4">
           {/* Daftar 6 Posko Bengkel Motor */}
-          <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl p-5 shadow-lg space-y-3.5">
+          <div className="bg-slate-900 border border-slate-700/70 rounded-3xl p-5 shadow-lg space-y-3.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
                 <Wrench className="w-4 h-4 text-emerald-400" />
@@ -589,7 +589,7 @@ export default function AdminMonitoring() {
                 return (
                   <div
                     key={m.id}
-                    className="p-3 rounded-2xl bg-slate-950/60 flex items-center justify-between gap-2.5"
+                    className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800/70 flex items-center justify-between gap-2.5"
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-slate-100 truncate">
@@ -621,7 +621,7 @@ export default function AdminMonitoring() {
           </div>
 
           {/* Daftar 4 Toko Sparepart Motor */}
-          <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl p-5 shadow-lg space-y-3.5">
+          <div className="bg-slate-900 border border-slate-700/70 rounded-3xl p-5 shadow-lg space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
                 <Store className="w-4 h-4 text-sky-400" />
@@ -636,7 +636,7 @@ export default function AdminMonitoring() {
               {stores.map((st) => {
                 const isOpen = st.is_open !== false;
                 return (
-                  <div key={st.id} className="p-3 rounded-2xl bg-slate-950/60 flex items-center justify-between gap-2.5 text-xs">
+                  <div key={st.id} className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800/70 flex items-center justify-between gap-2.5 text-xs">
                     <div className="min-w-0">
                       <div className="font-bold text-slate-100 truncate">{st.name}</div>
                       <div className="text-[11px] text-slate-400 mt-0.5 truncate">{st.address}</div>
@@ -665,7 +665,7 @@ export default function AdminMonitoring() {
       </div>
 
       {/* Log Operasional Panggilan Darurat */}
-      <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl p-5 shadow-lg space-y-4">
+      <div className="bg-slate-900 border border-slate-700/70 rounded-3xl p-5 shadow-lg space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
             <Route className="w-4 h-4 text-amber-400" />
@@ -705,16 +705,16 @@ export default function AdminMonitoring() {
                   onClick={() => setFocusedOrderId(ord.order_id)}
                   className={`p-4 rounded-2xl cursor-pointer transition-colors space-y-2.5 ${
                     isFocused
-                      ? 'bg-slate-950/90 ring-1 ring-sky-500/60'
-                      : 'bg-slate-950/55 hover:bg-slate-950/80'
+                      ? 'bg-slate-950 ring-1 ring-sky-500/60'
+                      : 'bg-slate-950/80 border border-slate-800/70 hover:bg-slate-900/80'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="text-xs font-extrabold text-slate-100">
+                      <div className="text-sm font-extrabold text-slate-50">
                         #{ord.order_id} • {ord.customer_name}
                       </div>
-                      <div className="text-[11px] text-amber-300 font-semibold mt-0.5">
+                      <div className="text-xs text-amber-300 font-bold mt-0.5">
                         {ord.issue_type}
                       </div>
                     </div>
@@ -758,7 +758,7 @@ export default function AdminMonitoring() {
                           })
                         : '-'}
                     </span>
-                    <span className="font-black text-emerald-400">
+                    <span className="text-base font-black text-emerald-300">
                       Rp {Number(ord.total_cost || 0).toLocaleString('id-ID')}
                     </span>
                   </div>

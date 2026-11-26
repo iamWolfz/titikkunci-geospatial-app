@@ -31,49 +31,32 @@ export default function Layout({ children, activePage, setActivePage }) {
         {children}
       </main>
 
-      {/* Mobile Compact Footer khusus Halaman Pelanggan agar area bawah layar bersih untuk jempol */}
-      {isCustomerPage && (
-        <footer className="md:hidden border-t border-slate-200/80 bg-white text-slate-500 text-[11px] py-3 px-4 mt-4">
-          <div className="flex items-center justify-between gap-2">
+      {/* Footer ringkas 1 baris khusus halaman pelanggan agar fokus darurat tidak terpecah */}
+      {isCustomerPage ? (
+        <footer className="border-t border-slate-200/80 bg-white text-[11px] py-2.5 px-4">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
             <span className="font-medium text-slate-600">
               © 2026 TitikKunci Bangka Belitung
             </span>
-            <span className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Siaga 24 Jam
-            </span>
-          </div>
-          <div className="mt-2 text-[11px] text-slate-500">
-            Mitra Bengkel &amp; Toko?{' '}
+            <span className="text-slate-300">|</span>
+            <span className="font-medium text-slate-600">Mitra Bengkel &amp; Toko?</span>
             <button
               type="button"
               onClick={() => setActivePage('login')}
               className="font-bold text-emerald-700 underline"
             >
-              Masuk ke Panel Mitra
-            </button>
-            {' | '}
-            <button
-              type="button"
-              onClick={() => setActivePage('register')}
-              className="font-bold text-emerald-700 underline"
-            >
-              Daftar Mitra
+              Masuk Panel Mitra
             </button>
           </div>
         </footer>
-      )}
-
-      {/* Full 4-Column Footer (Desktop untuk semua halaman, & Mobile untuk Admin/Mechanic/Auth) */}
-      <footer
-        className={`${
-          isCustomerPage ? 'hidden md:block' : 'block'
-        } border-t text-xs py-8 mt-10 ${
-          isOperationalMode
-            ? 'bg-slate-950 border-slate-800/80 text-slate-400'
-            : 'bg-white border-slate-200/80 text-slate-600'
-        }`}
-      >
+      ) : (
+        <footer
+          className={`block border-t text-xs py-8 mt-10 ${
+            isOperationalMode
+              ? 'bg-slate-950 border-slate-800/80 text-slate-400'
+              : 'bg-white border-slate-200/80 text-slate-600'
+          }`}
+        >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-6">
             <div className="md:col-span-2 space-y-3">
@@ -247,7 +230,8 @@ export default function Layout({ children, activePage, setActivePage }) {
             </p>
           </div>
         </div>
-      </footer>
+        </footer>
+      )}
     </div>
   );
 }

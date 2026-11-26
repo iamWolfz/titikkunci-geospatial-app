@@ -288,17 +288,6 @@ export default function EmergencyMap({
     onIncidentPointChangeRef.current = onIncidentPointChange;
   }, [isDraggable, onIncidentPointChange]);
 
-  const [visibleLayers, setVisibleLayers] = useState({
-    zones: true,
-    mechanics: true,
-    stores: true,
-  });
-
-  const [showZoneRates, setShowZoneRates] = useState(false);
-  const [mobileLayersOpen, setMobileLayersOpen] = useState(false);
-  const [locatingGps, setLocatingGps] = useState(false);
-  const [gpsFeedback, setGpsFeedback] = useState('');
-
   // Adaptive Map Theme: explicit prop -> fallback auto-detect halaman operasional/pelanggan
   const resolvedTheme =
     theme === 'dark' || theme === 'light'
@@ -313,11 +302,39 @@ export default function EmergencyMap({
 
   const isDark = resolvedTheme === 'dark';
 
+  // Lapisan poligon menyala di mode operasional/admin, mati saat pertama kali
+  // dimuat di mode pelanggan. Ini hanya visibilitas visual: deteksi zona & tarif
+  // di CustomerEmergency tetap dihitung independen di latar belakang.
+  const [visibleLayers, setVisibleLayers] = useState({
+    zones: isDark,
+    mechanics: true,
+    stores: true,
+  });
+
+  const [showZoneRates, setShowZoneRates] = useState(false);
+  const [mobileLayersOpen, setMobileLayersOpen] = useState(false);
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [gpsFeedback, setGpsFeedback] = useState('');
+
+  const toggleZoneOverlay = () => {
+    const next = !visibleLayers.zones;
+    setVisibleLayers((prev) => ({ ...prev, zones: next }));
+    setShowZoneRates(next);
+  };
+
   const defaultCenter = [-2.1040, 106.1080];
+  // Status akhir (arsip) bukan lagi order aktif: sembunyikan kunci, pin & rute.
+  const isFinalOrder =
+    ['BATAL', 'SELESAI'].includes(
+      String(activeOrder?.order_status || '').toUpperCase()
+    );
+  const effectiveActiveOrder = isFinalOrder ? null : activeOrder;
   const effectiveRouteLegs = routeLegs || activeOrder?.route_legs || null;
+  const renderRouteLine = isFinalOrder ? [] : routeLine;
+  const renderRouteLegs = isFinalOrder ? null : effectiveRouteLegs;
   const isMultiStopRoute =
-    effectiveRouteLegs?.type === 'multi-stop' ||
-    (!effectiveRouteLegs && Array.isArray(routeLine) && routeLine.length === 3);
+    renderRouteLegs?.type === 'multi-stop' ||
+    (!renderRouteLegs && Array.isArray(renderRouteLine) && renderRouteLine.length === 3);
 
   // Gunakan DEFAULT_ZONES 4-zona jika backend belum mengembalikan >= 4 zona
   const displayZones =
@@ -403,7 +420,7 @@ export default function EmergencyMap({
     const map = mapInstanceRef.current;
     if (!map) return;
 
-    if (!incidentPoint) {
+    if (!incidentPoint || isFinalOrder) {
       if (incidentMarkerRef.current) {
         map.removeLayer(incidentMarkerRef.current);
         incidentMarkerRef.current = null;
@@ -440,7 +457,7 @@ export default function EmergencyMap({
           : incidentMarkerRef.current.dragging.disable();
       }
     }
-  }, [incidentPoint, isDraggable]);
+  }, [incidentPoint, isDraggable, isFinalOrder]);
 
   // Render Geofence Zones (interactive: false agar sentuhan langsung tembus ke peta)
   useEffect(() => {
@@ -579,11 +596,11 @@ export default function EmergencyMap({
 
     routeGroup.clearLayers();
 
-    const hasDirectLine = Array.isArray(routeLine) && routeLine.length >= 2;
+    const hasDirectLine = Array.isArray(renderRouteLine) && renderRouteLine.length >= 2;
     const hasLegStruct =
-      effectiveRouteLegs &&
-      Array.isArray(effectiveRouteLegs.leg1Coords) &&
-      effectiveRouteLegs.leg1Coords.length >= 2;
+      renderRouteLegs &&
+      Array.isArray(renderRouteLegs.leg1Coords) &&
+      renderRouteLegs.leg1Coords.length >= 2;
 
     if (!hasDirectLine && !hasLegStruct) {
       lastFittedOrderIdRef.current = null;
@@ -596,19 +613,19 @@ export default function EmergencyMap({
     const leg2Color = isDark ? '#f43f5e' : '#dc2626';
 
     if (
-      effectiveRouteLegs?.type === 'multi-stop' &&
-      Array.isArray(effectiveRouteLegs.leg1Coords) &&
-      effectiveRouteLegs.leg1Coords.length >= 2 &&
-      Array.isArray(effectiveRouteLegs.leg2Coords) &&
-      effectiveRouteLegs.leg2Coords.length >= 2
+      renderRouteLegs?.type === 'multi-stop' &&
+      Array.isArray(renderRouteLegs.leg1Coords) &&
+      renderRouteLegs.leg1Coords.length >= 2 &&
+      Array.isArray(renderRouteLegs.leg2Coords) &&
+      renderRouteLegs.leg2Coords.length >= 2
     ) {
-      const leg1Coords = effectiveRouteLegs.leg1Coords;
-      const leg2Coords = effectiveRouteLegs.leg2Coords;
-      const pMech = effectiveRouteLegs.mechanicPoint || leg1Coords[0];
+      const leg1Coords = renderRouteLegs.leg1Coords;
+      const leg2Coords = renderRouteLegs.leg2Coords;
+      const pMech = renderRouteLegs.mechanicPoint || leg1Coords[0];
       const pStore =
-        effectiveRouteLegs.storePoint || leg1Coords[leg1Coords.length - 1];
+        renderRouteLegs.storePoint || leg1Coords[leg1Coords.length - 1];
       const pIncident =
-        effectiveRouteLegs.incidentPoint || leg2Coords[leg2Coords.length - 1];
+        renderRouteLegs.incidentPoint || leg2Coords[leg2Coords.length - 1];
 
       const leg1Shadow = L.polyline(leg1Coords, {
         color: casingColor,
@@ -680,8 +697,12 @@ export default function EmergencyMap({
       routeGroup.addLayer(step3Badge);
 
       boundsPoints.push(...leg1Coords, ...leg2Coords);
-    } else if (!effectiveRouteLegs && Array.isArray(routeLine) && routeLine.length === 3) {
-      const [pMech, pStore, pIncident] = routeLine;
+    } else if (
+      !renderRouteLegs &&
+      Array.isArray(renderRouteLine) &&
+      renderRouteLine.length === 3
+    ) {
+      const [pMech, pStore, pIncident] = renderRouteLine;
 
       const leg1Shadow = L.polyline([pMech, pStore], {
         color: casingColor,
@@ -738,12 +759,12 @@ export default function EmergencyMap({
       boundsPoints.push(pMech, pStore, pIncident);
     } else {
       const directCoords =
-        hasLegStruct && effectiveRouteLegs.leg1Coords.length >= 2
-          ? effectiveRouteLegs.leg1Coords
-          : routeLine;
-      const pMech = effectiveRouteLegs?.mechanicPoint || directCoords[0];
+        hasLegStruct && renderRouteLegs.leg1Coords.length >= 2
+          ? renderRouteLegs.leg1Coords
+          : renderRouteLine;
+      const pMech = renderRouteLegs?.mechanicPoint || directCoords[0];
       const pIncident =
-        effectiveRouteLegs?.incidentPoint || directCoords[directCoords.length - 1];
+        renderRouteLegs?.incidentPoint || directCoords[directCoords.length - 1];
 
       const directShadow = L.polyline(directCoords, {
         color: casingColor,
@@ -781,7 +802,7 @@ export default function EmergencyMap({
       boundsPoints.push(...directCoords);
     }
 
-    const currentOrderKey = activeOrder?.order_id ?? null;
+    const currentOrderKey = effectiveActiveOrder?.order_id ?? null;
     if (
       currentOrderKey &&
       lastFittedOrderIdRef.current !== currentOrderKey &&
@@ -807,7 +828,7 @@ export default function EmergencyMap({
     } else if (!currentOrderKey) {
       lastFittedOrderIdRef.current = null;
     }
-  }, [routeLine, routeLegs, activeOrder, isDark]);
+  }, [renderRouteLine, renderRouteLegs, effectiveActiveOrder, isDark]);
 
   const handlePresetLocate = (presetName) => {
     if (!mapInstanceRef.current) return;
@@ -886,7 +907,7 @@ export default function EmergencyMap({
 
       {/* Top Bar: Pintasan Lokasi Cepat & Status Kunci (Scrollbar Tersembunyi & Ringkas di HP) */}
       <div className="absolute top-3 left-3 right-14 z-[800] flex flex-wrap items-center gap-1.5 pointer-events-none">
-        {!isDraggable && activeOrder ? (
+        {!isDraggable && effectiveActiveOrder ? (
           <div
             className={`pointer-events-auto px-3 py-1.5 rounded-xl text-[11px] font-bold shadow-md flex items-center gap-1.5 border ${
               isDark
@@ -899,7 +920,9 @@ export default function EmergencyMap({
                 isDark ? 'text-amber-400' : 'text-amber-600'
               }`}
             />
-            <span>Titik Terkunci (Pesanan #{activeOrder.order_id} Berjalan)</span>
+            <span>
+              Titik Terkunci (Pesanan #{effectiveActiveOrder.order_id} Berjalan)
+            </span>
           </div>
         ) : (
           <div
@@ -1149,9 +1172,11 @@ export default function EmergencyMap({
                 <input
                   type="checkbox"
                   checked={visibleLayers.zones}
-                  onChange={(e) =>
-                    setVisibleLayers((prev) => ({ ...prev, zones: e.target.checked }))
-                  }
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setVisibleLayers((prev) => ({ ...prev, zones: next }));
+                    setShowZoneRates(next);
+                  }}
                   className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                 />
                 <span>Zona Tarif (1-4)</span>
@@ -1225,7 +1250,7 @@ export default function EmergencyMap({
 
           <button
             type="button"
-            onClick={() => setShowZoneRates((prev) => !prev)}
+            onClick={toggleZoneOverlay}
             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold transition-colors ${
               isDark
                 ? 'bg-slate-800 hover:bg-slate-700 text-slate-100'

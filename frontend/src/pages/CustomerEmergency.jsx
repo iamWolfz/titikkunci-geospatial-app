@@ -15,7 +15,6 @@ import {
   Flame,
   Truck,
   Store,
-  MapPin,
   Clock,
   CheckCircle2,
   ExternalLink,
@@ -23,11 +22,11 @@ import {
   RefreshCw,
   ShieldCheck,
   Info,
-  Gauge,
   Route,
   Phone,
   ArrowRight,
   ArrowLeft,
+  ChevronDown,
 } from 'lucide-react';
 
 // Master 4 Poligon Geofence Koridor Balunijuk UBB - Pangkalpinang (Shared Vertices)
@@ -825,16 +824,6 @@ export default function CustomerEmergency() {
   const activeRouteLegs =
     activeOrder?.route_legs || dispatchCalculation.routeLegs;
 
-  const getTrafficPillStyle = (level) => {
-    if (level === 'high') {
-      return 'bg-amber-50 text-amber-800';
-    }
-    if (level === 'medium') {
-      return 'bg-sky-50 text-sky-800';
-    }
-    return 'bg-emerald-50 text-emerald-800';
-  };
-
   const getZoneDotColor = (zoneId) => {
     if (zoneId === 1) return 'bg-emerald-600';
     if (zoneId === 2) return 'bg-blue-600';
@@ -854,7 +843,6 @@ export default function CustomerEmergency() {
     : dispatchCalculation.etaMinutes;
   const telemetryTrafficLabel =
     activeOrder?.traffic_label || dispatchCalculation.trafficLabel;
-  const telemetryTrafficLevel = activeOrder ? 'low' : dispatchCalculation.trafficLevel;
   const telemetryCost = activeOrder
     ? Number(activeOrder.total_cost || 0)
     : dispatchCalculation.totalCost;
@@ -942,66 +930,53 @@ export default function CustomerEmergency() {
             />
           </div>
 
-          {/* Telemetry Strip (1 Baris Ringkas menonjolkan 3 angka utama tanpa perlu scroll) */}
+          {/* Strip 1 Baris: Zona & Posko Terdekat | Jarak/ETA | Estimasi Tarif */}
           <div
-            className={`bg-white rounded-2xl border shadow-sm px-3.5 py-3 sm:px-4 ${
+            className={`bg-white rounded-2xl border shadow-sm px-3.5 py-2.5 sm:px-4 ${
               !activeOrder && isOutsideCoverage
                 ? 'border-red-300'
                 : 'border-slate-200/80'
             }`}
           >
-            <div className="grid grid-cols-12 sm:divide-x sm:divide-slate-100 gap-y-2.5 sm:gap-y-0 items-center">
-              {/* Angka/Info 1: Zona Geofence & Montir Optimal */}
-              <div className="col-span-12 sm:col-span-5 sm:pr-3 min-w-0">
-                <div
-                  className={`flex items-center gap-1.5 text-[11px] font-semibold ${
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-x-5 text-xs">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${getZoneDotColor(
+                    detectedZone.id
+                  )}`}
+                />
+                <span
+                  className={`font-semibold truncate ${
                     !activeOrder && isOutsideCoverage
                       ? 'text-red-600'
                       : 'text-slate-500'
                   }`}
                 >
-                  <span
-                    className={`w-2 h-2 rounded-full shrink-0 ${getZoneDotColor(
-                      detectedZone.id
-                    )}`}
-                  />
-                  <span className="truncate">{telemetryZoneName}</span>
-                </div>
-                <div className="text-xs sm:text-[13px] font-bold text-slate-900 truncate mt-0.5">
+                  {telemetryZoneName}
+                </span>
+                <span className="text-slate-300">•</span>
+                <span className="font-bold text-slate-900 truncate max-w-[130px] sm:max-w-[190px]">
                   {!activeOrder && isOutsideCoverage
-                    ? 'Di Luar Jangkauan 4 Zona Aktif'
+                    ? 'Di Luar Jangkauan'
                     : telemetryMechanicName}
-                </div>
+                </span>
               </div>
 
-              {/* Angka/Info 2: Jarak Jalur Jalan, ETA, & Status Lalu Lintas */}
-              <div className="col-span-7 sm:col-span-4 sm:px-3 min-w-0">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-sm sm:text-base font-extrabold text-slate-900 font-mono">
-                    {telemetryKm.toFixed(2)} km
+              <div className="flex items-center gap-1.5 font-mono font-bold text-slate-900 whitespace-nowrap">
+                <span>{telemetryKm.toFixed(2)} km</span>
+                <span className="text-emerald-700">~{telemetryEta} mnt</span>
+                {telemetryTrafficLabel && (
+                  <span className="font-sans text-[10px] font-semibold text-slate-500">
+                    {telemetryTrafficLabel}
                   </span>
-                  <span className="text-xs font-bold text-emerald-700">
-                    ~{telemetryEta} mnt
-                  </span>
-                </div>
-                <div className="mt-0.5 flex items-center gap-1.5">
-                  <span
-                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold ${getTrafficPillStyle(
-                      telemetryTrafficLevel
-                    )}`}
-                  >
-                    <Gauge className="w-3 h-3 shrink-0" />
-                    <span>{telemetryTrafficLabel}</span>
-                  </span>
-                </div>
+                )}
               </div>
 
-              {/* Angka/Info 3: Total Estimasi Tarif Jasa */}
-              <div className="col-span-5 sm:col-span-3 sm:pl-3 text-right">
-                <div className="text-[10px] sm:text-[11px] font-medium text-slate-500">
+              <div className="ml-auto flex items-center gap-2 whitespace-nowrap">
+                <span className="text-[11px] font-medium text-slate-500">
                   Estimasi Tarif
-                </div>
-                <div
+                </span>
+                <span
                   className={`text-base sm:text-lg font-black tracking-tight ${
                     !activeOrder && isOutsideCoverage
                       ? 'text-slate-400'
@@ -1011,27 +986,9 @@ export default function CustomerEmergency() {
                   {!activeOrder && isOutsideCoverage
                     ? 'Di Luar Zona'
                     : `Rp ${telemetryCost.toLocaleString('id-ID')}`}
-                </div>
+                </span>
               </div>
             </div>
-          </div>
-
-          {/* Subtle Coordinates Metadata (Desktop / Secondary Detail) */}
-          <div className="hidden sm:flex items-center justify-between px-1 text-[11px] text-slate-500">
-            <span className="flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-red-600" />
-              <span>
-                Titik Pin:{' '}
-                <strong className="font-mono text-slate-700">
-                  {incidentPoint.lat.toFixed(6)}, {incidentPoint.lng.toFixed(6)}
-                </strong>
-              </span>
-            </span>
-            <span className="font-mono text-emerald-700 font-medium">
-              {dispatchCalculation.isRoadSnapped
-                ? 'Rute Jalan OSRM • SRID 4326'
-                : 'WGS 84 Spasial • SRID 4326'}
-            </span>
           </div>
         </div>
 
@@ -1558,28 +1515,34 @@ export default function CustomerEmergency() {
                       )}
                     </div>
 
-                    <div className="border-t border-slate-200/80 pt-2.5 space-y-1.5">
-                      <div className="flex justify-between text-slate-600">
-                        <span>Tarif Dasar ({detectedZone.name.split(' - ')[0]}):</span>
-                        <span className="font-mono font-semibold text-slate-900">
-                          Rp {detectedZone.base_rate.toLocaleString('id-ID')}
-                        </span>
+                    <details className="group border-t border-slate-200/80 pt-2.5">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[11px] font-bold text-slate-700 [&::-webkit-details-marker]:hidden">
+                        <span>Lihat rincian komponen tarif</span>
+                        <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                      </summary>
+                      <div className="mt-2 space-y-1.5 text-slate-600">
+                        <div className="flex justify-between gap-2">
+                          <span>Tarif Dasar ({detectedZone.name.split(' - ')[0]}):</span>
+                          <span className="font-mono font-semibold text-slate-900">
+                            Rp {detectedZone.base_rate.toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span>
+                            Tarif Jarak ({dispatchCalculation.totalKm.toFixed(2)} km):
+                          </span>
+                          <span className="font-mono font-semibold text-slate-900">
+                            Rp {dispatchCalculation.distanceCost.toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span>Biaya Jasa ({selectedIssue.label}):</span>
+                          <span className="font-mono font-semibold text-slate-900">
+                            Rp {selectedIssue.fee.toLocaleString('id-ID')}
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex justify-between text-slate-600">
-                        <span>
-                          Tarif Jarak ({dispatchCalculation.totalKm.toFixed(2)} km):
-                        </span>
-                        <span className="font-mono font-semibold text-slate-900">
-                          Rp {dispatchCalculation.distanceCost.toLocaleString('id-ID')}
-                        </span>
-                      </div>
-                      <div className="flex justify-between text-slate-600">
-                        <span>Biaya Jasa ({selectedIssue.label}):</span>
-                        <span className="font-mono font-semibold text-slate-900">
-                          Rp {selectedIssue.fee.toLocaleString('id-ID')}
-                        </span>
-                      </div>
-                    </div>
+                    </details>
 
                     <div className="border-t border-slate-200 pt-3 flex items-center justify-between gap-2">
                       <div>

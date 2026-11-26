@@ -436,7 +436,7 @@ export default function MechanicDashboard() {
   return (
     <div className="space-y-5">
       {/* Top Minimalist Tactical Control Header */}
-      <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl p-5 shadow-lg space-y-4">
+      <div className="bg-slate-900 border border-slate-700/70 rounded-3xl p-5 shadow-lg space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5">
             <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 flex items-center justify-center text-emerald-400 shrink-0">
@@ -473,7 +473,7 @@ export default function MechanicDashboard() {
           </div>
 
           {/* Status Posko Switcher (Tanpa Nested Borders) */}
-          <div className="flex items-center gap-1.5 bg-slate-950/75 p-1.5 rounded-2xl self-start lg:self-auto">
+          <div className="flex items-center gap-1.5 bg-slate-950/80 border border-slate-700/60 p-1.5 rounded-2xl self-start lg:self-auto">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-2">
               Status:
             </span>
@@ -511,7 +511,7 @@ export default function MechanicDashboard() {
         </div>
 
         {/* Row 2: Simulasi Pindah Posko & Refresh */}
-        <div className="pt-3.5 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="pt-3.5 border-t border-slate-700/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 text-xs">
             <span className="text-slate-400 flex items-center gap-1.5 font-medium">
               <ArrowLeftRight className="w-3.5 h-3.5 text-slate-500" />
@@ -520,7 +520,7 @@ export default function MechanicDashboard() {
             <select
               value={activeMechanicId}
               onChange={(e) => handleSwitchPosko(e.target.value)}
-              className="px-3 py-2 bg-slate-950/80 border border-slate-800 rounded-xl text-xs font-semibold text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="px-3 py-2 bg-slate-950/80 border border-slate-700/70 rounded-xl text-xs font-semibold text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
               {mechanics.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -534,7 +534,7 @@ export default function MechanicDashboard() {
             type="button"
             onClick={() => loadDashboardData(false)}
             disabled={loading}
-            className="px-3.5 py-2 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-200 flex items-center gap-1.5 self-start sm:self-auto transition-colors"
+            className="px-3.5 py-2 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-700/70 text-xs font-semibold text-slate-200 flex items-center gap-1.5 self-start sm:self-auto transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-emerald-400 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh Order Masuk</span>
@@ -568,7 +568,7 @@ export default function MechanicDashboard() {
               <Navigation className="w-4 h-4 shrink-0 text-rose-400" />
               <span className="truncate">Rute Jalan Posko ke Titik Kerusakan</span>
             </div>
-            {displayedOrder ? (
+            {displayedOrder && !isPreviewingHistory ? (
               <span className="font-mono text-[11px] font-bold text-emerald-400 shrink-0 whitespace-nowrap">
                 Order #{displayedOrder.order_id} • {displayedOrder.order_status}
               </span>
@@ -581,7 +581,7 @@ export default function MechanicDashboard() {
 
           <EmergencyMap
             incidentPoint={
-              displayedOrder
+              displayedOrder && !isPreviewingHistory
                 ? {
                     lat: Number(displayedOrder.incident_lat),
                     lng: Number(displayedOrder.incident_lng),
@@ -591,16 +591,26 @@ export default function MechanicDashboard() {
             mechanics={mechanics}
             stores={stores}
             zones={zones}
-            routeLine={displayedOrder?.route_line || []}
-            routeLegs={displayedOrder?.route_legs || null}
+            routeLine={
+              displayedOrder && !isPreviewingHistory
+                ? displayedOrder.route_line || []
+                : []
+            }
+            routeLegs={
+              displayedOrder && !isPreviewingHistory
+                ? displayedOrder.route_legs || null
+                : null
+            }
             isDraggable={false}
             height="clamp(340px, 52vh, 460px)"
-            activeOrder={displayedOrder}
+            activeOrder={
+              displayedOrder && !isPreviewingHistory ? displayedOrder : null
+            }
             theme="dark"
           />
 
-          {displayedOrder && (
-            <div className="bg-slate-900/90 border border-slate-800/80 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          {displayedOrder && !isPreviewingHistory && (
+            <div className="bg-slate-900 border border-slate-700/70 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
               <div className="flex items-center gap-2 text-slate-300">
                 <MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />
                 <span>
@@ -628,7 +638,7 @@ export default function MechanicDashboard() {
         {/* Right Column: Active Dispatch Card & Queue History (5 Cols) */}
         <div className="lg:col-span-5 space-y-4">
           {displayedOrder ? (
-            <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl p-5 shadow-lg space-y-4">
+            <div className="bg-slate-900 border border-slate-700/70 rounded-3xl p-5 shadow-lg space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-2.5">
                   <div
@@ -676,53 +686,53 @@ export default function MechanicDashboard() {
                 </div>
               </div>
 
-              {/* Customer & Issue Details (Tanpa nested border) */}
-              <div className="bg-slate-950/60 rounded-2xl p-4 space-y-2.5 text-xs">
-                <div className="flex justify-between items-center gap-2">
-                  <span className="text-slate-400">Nama Pelanggan</span>
-                  <strong className="text-slate-100 text-right">
+              {/* Customer & Issue Details — data krusial lapangan diperbesar */}
+              <div className="bg-slate-950/80 border border-slate-700/60 rounded-2xl p-4 space-y-3 text-sm">
+                <div className="flex justify-between items-start gap-2">
+                  <span className="text-[13px] text-slate-300 shrink-0">Nama Pelanggan</span>
+                  <strong className="text-sm sm:text-base font-bold text-slate-50 text-right break-words min-w-0">
                     {displayedOrder.customer_name}
                   </strong>
                 </div>
 
-                <div className="flex justify-between items-center gap-2">
-                  <span className="text-slate-400">WhatsApp Pelanggan</span>
+                <div className="flex justify-between items-start gap-2">
+                  <span className="text-[13px] text-slate-300 shrink-0">WhatsApp Pelanggan</span>
                   <a
                     href={`https://wa.me/${formatWaNumber(displayedOrder.customer_phone)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-mono font-bold text-emerald-400 hover:underline flex items-center gap-1"
+                    className="font-mono text-sm sm:text-base font-bold text-emerald-300 hover:underline flex items-center justify-end gap-1 break-all min-w-0"
                   >
-                    <Phone className="w-3 h-3" />
+                    <Phone className="w-3.5 h-3.5 shrink-0" />
                     <span>{displayedOrder.customer_phone}</span>
                   </a>
                 </div>
 
-                <div className="flex justify-between items-center gap-2">
-                  <span className="text-slate-400">Kendala Kerusakan</span>
-                  <strong className="text-amber-300 text-right">
+                <div className="flex justify-between items-start gap-2">
+                  <span className="text-[13px] text-slate-300 shrink-0">Kendala Kerusakan</span>
+                  <strong className="text-base font-bold text-amber-300 text-right break-words min-w-0">
                     {displayedOrder.issue_type}
                   </strong>
                 </div>
 
-                <div className="flex justify-between items-center gap-2">
-                  <span className="text-slate-400 flex items-center gap-1">
+                <div className="flex justify-between items-start gap-2">
+                  <span className="text-[13px] text-slate-300 flex items-center gap-1 shrink-0">
                     <Store className="w-3.5 h-3.5 text-sky-400" /> Singgah Toko
                   </span>
-                  <strong className="text-sky-300 text-right">
+                  <strong className="text-sm font-semibold text-sky-300 text-right break-words min-w-0">
                     {displayedOrder.store_name || 'Langsung ke lokasi'}
                   </strong>
                 </div>
 
                 {displayedOrder.total_km && (
-                  <div className="flex justify-between items-center gap-2">
-                    <span className="text-slate-400 flex items-center gap-1">
+                  <div className="flex justify-between items-start gap-2">
+                    <span className="text-[13px] text-slate-300 flex items-center gap-1 shrink-0">
                       <Route className="w-3.5 h-3.5 text-slate-500" /> Jarak &amp; ETA
                     </span>
-                    <strong className="text-slate-200 font-mono text-right flex items-center gap-1.5">
+                    <strong className="text-sm text-slate-100 font-mono text-right flex items-center justify-end gap-1.5 min-w-0">
                       <span>{Number(displayedOrder.total_km).toFixed(2)} km</span>
                       {displayedOrder.eta_minutes && (
-                        <span className="text-emerald-400 flex items-center gap-0.5">
+                        <span className="text-emerald-300 flex items-center gap-0.5">
                           (<Clock className="w-3 h-3" /> ~{displayedOrder.eta_minutes} mnt)
                         </span>
                       )}
@@ -730,19 +740,19 @@ export default function MechanicDashboard() {
                   </div>
                 )}
 
-                <div className="pt-1 space-y-1">
-                  <div className="text-slate-400 flex items-center gap-1 text-[11px]">
-                    <FileText className="w-3 h-3" />
+                <div className="pt-1 space-y-1.5">
+                  <div className="text-[13px] text-slate-300 flex items-center gap-1">
+                    <FileText className="w-3.5 h-3.5" />
                     <span>Patokan / Merk Motor</span>
                   </div>
-                  <div className="bg-slate-900/90 rounded-xl px-3 py-2 text-[11px] text-slate-300">
+                  <div className="bg-slate-950/80 border border-slate-700/60 rounded-xl px-3 py-2.5 text-sm text-slate-100 break-words">
                     {displayedOrder.notes || 'Tidak ada catatan patokan tambahan.'}
                   </div>
                 </div>
 
-                <div className="pt-2.5 border-t border-slate-800/80 flex justify-between items-center">
-                  <span className="text-slate-400">Total Tarif Jasa &amp; Jarak</span>
-                  <span className="text-lg font-black text-emerald-400">
+                <div className="pt-2.5 border-t border-slate-700/70 flex justify-between items-center gap-2">
+                  <span className="text-[13px] text-slate-300">Total Tarif Jasa &amp; Jarak</span>
+                  <span className="text-xl sm:text-2xl font-black text-emerald-300 shrink-0">
                     Rp {Number(displayedOrder.total_cost || 0).toLocaleString('id-ID')}
                   </span>
                 </div>
@@ -750,8 +760,8 @@ export default function MechanicDashboard() {
 
               {/* Kendali titik singgah: stok posko vs toko rekanan yang masih buka */}
               {!isPreviewingHistory && (
-                <div className="rounded-2xl border border-slate-800/80 bg-slate-950/40 p-3.5 space-y-3">
-                  <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                <div className="rounded-2xl border border-slate-700/60 bg-slate-950/80 p-3.5 space-y-3">
+                  <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-200">
                     <Route className="w-3.5 h-3.5 text-sky-400" />
                     <span>Kendali Titik Singgah</span>
                   </div>
@@ -870,7 +880,7 @@ export default function MechanicDashboard() {
               )}
 
               {displayedOrder.order_status === 'BATAL' && (
-                <div className="p-3 rounded-2xl bg-slate-950/60 flex items-center justify-between gap-2 text-xs text-slate-400">
+                <div className="p-3 rounded-2xl bg-slate-950/80 border border-slate-700/60 flex items-center justify-between gap-2 text-xs text-slate-400">
                   <span>Pesanan dibatalkan pelanggan.</span>
                   <button
                     type="button"
@@ -883,7 +893,7 @@ export default function MechanicDashboard() {
               )}
             </div>
           ) : (
-            <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl p-7 text-center space-y-2.5 shadow-lg">
+            <div className="bg-slate-900 border border-slate-700/70 rounded-3xl p-7 text-center space-y-2.5 shadow-lg">
               <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 flex items-center justify-center text-emerald-400 mx-auto">
                 <ShieldCheck className="w-6 h-6" />
               </div>
@@ -897,7 +907,7 @@ export default function MechanicDashboard() {
           )}
 
           {/* Antrean & Riwayat Disposisi */}
-          <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl p-5 shadow-lg space-y-3.5">
+          <div className="bg-slate-900 border border-slate-700/70 rounded-3xl p-5 shadow-lg space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-200">
                 Antrean &amp; Riwayat
@@ -946,7 +956,7 @@ export default function MechanicDashboard() {
                       className={`w-full text-left p-3.5 rounded-2xl transition-colors flex items-center justify-between gap-2 ${
                         isSelected
                           ? 'bg-slate-800/90 ring-1 ring-emerald-500/60'
-                          : 'bg-slate-950/55 hover:bg-slate-800/50'
+                          : 'bg-slate-950/80 border border-slate-800/70 hover:bg-slate-800/50'
                       }`}
                     >
                       <div className="min-w-0">

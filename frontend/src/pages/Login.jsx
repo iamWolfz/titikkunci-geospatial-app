@@ -188,65 +188,73 @@ export default function Login({ setActivePage }) {
           </button>
         </form>
 
-        {/* Simulasi Demo Cepat — 1 klik langsung masuk sesuai peran */}
-        <div className="mt-6 pt-5 border-t border-slate-100">
-          <p className="text-[11px] font-bold uppercase text-slate-500 tracking-wider mb-3 flex items-center justify-center gap-1.5">
+        {/* Alat Bantu Simulasi & Pengujian — dipisah tegas dari form login mitra */}
+        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-4">
+          <p className="mb-3 flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
             <UserCheck className="w-3.5 h-3.5 text-slate-400" />
-            <span>Simulasi Demo Cepat</span>
+            <span>Alat Bantu Simulasi &amp; Pengujian</span>
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                quickSwitch('mechanic', '081271829301', 'Pos Montir 1 - Balunijuk UBB (BSM)', 1);
-                setActivePage('mechanic');
-              }}
-              className="px-3 py-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold transition-colors"
-            >
-              Masuk sebagai Demo Montir
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                quickSwitch('admin', '081100001111', 'Admin Dispatch GIS Bangka', 999);
-                setActivePage('admin');
-              }}
-              className="px-3 py-3 rounded-2xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-xs font-bold transition-colors"
-            >
-              Masuk sebagai Demo Admin
-            </button>
-          </div>
-        </div>
 
-        {/* Quick Demo Credentials */}
-        <div className="mt-6 pt-5 border-t border-slate-100">
-          <p className="text-[11px] font-bold uppercase text-slate-500 tracking-wider mb-3 flex items-center justify-center gap-1.5">
-            <UserCheck className="w-3.5 h-3.5 text-slate-400" />
-            <span>Akun Siap Pakai (Simulasi Pengujian)</span>
-          </p>
-          <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
-            {QUICK_ACCOUNTS.map((acc) => (
+          {/* Simulasi Demo Cepat — 1 klik langsung masuk sesuai peran */}
+          <div className="pt-4 border-t border-slate-200">
+            <p className="text-[11px] font-bold uppercase text-slate-500 tracking-wider mb-3 flex items-center justify-center gap-1.5">
+              <UserCheck className="w-3.5 h-3.5 text-slate-400" />
+              <span>Simulasi Demo Cepat</span>
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
-                key={`${acc.role}-${acc.phone}`}
                 type="button"
-                onClick={() => handleQuickFill(acc.phone, acc.role)}
-                className="w-full p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 text-left text-xs flex items-center justify-between gap-2 transition-colors"
+                onClick={() => {
+                  quickSwitch('mechanic', '081271829301', 'Pos Montir 1 - Balunijuk UBB (BSM)', 1);
+                  setActivePage('mechanic');
+                }}
+                className="px-3 py-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold transition-colors"
               >
-                <div className="min-w-0">
-                  <span className="font-bold text-slate-900 block truncate">
-                    {acc.name}
-                  </span>
-                  <span className="text-[11px] text-slate-500 block mt-0.5">
-                    {acc.desc}
-                  </span>
-                </div>
-                <span
-                  className={`text-[10px] font-bold px-2.5 py-1 rounded-lg shrink-0 ${acc.badgeClass}`}
-                >
-                  Pilih
-                </span>
+                Masuk sebagai Demo Montir
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => {
+                  quickSwitch('admin', '081100001111', 'Admin Dispatch GIS Bangka', 999);
+                  setActivePage('admin');
+                }}
+                className="px-3 py-3 rounded-2xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-xs font-bold transition-colors"
+              >
+                Masuk sebagai Demo Admin
+              </button>
+            </div>
+          </div>
+
+          {/* Quick Demo Credentials */}
+          <div className="mt-4 pt-4 border-t border-slate-200">
+            <p className="text-[11px] font-bold uppercase text-slate-500 tracking-wider mb-3 flex items-center justify-center gap-1.5">
+              <UserCheck className="w-3.5 h-3.5 text-slate-400" />
+              <span>Akun Siap Pakai (Simulasi Pengujian)</span>
+            </p>
+            <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+              {QUICK_ACCOUNTS.map((acc) => (
+                <button
+                  key={`${acc.role}-${acc.phone}`}
+                  type="button"
+                  onClick={() => handleQuickFill(acc.phone, acc.role)}
+                  className="w-full p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 text-left text-xs flex items-center justify-between gap-2 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <span className="font-bold text-slate-900 block truncate">
+                      {acc.name}
+                    </span>
+                    <span className="text-[11px] text-slate-500 block mt-0.5">
+                      {acc.desc}
+                    </span>
+                  </div>
+                  <span
+                    className={`text-[10px] font-bold px-2.5 py-1 rounded-lg shrink-0 ${acc.badgeClass}`}
+                  >
+                    Pilih
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 

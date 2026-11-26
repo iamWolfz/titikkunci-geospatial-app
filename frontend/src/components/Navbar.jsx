@@ -143,10 +143,10 @@ export default function Navbar({ activePage, setActivePage }) {
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-3">
+        <div className="flex items-center justify-between h-14 sm:h-16 gap-2.5">
           {/* Brand Logo & Title */}
           <div
-            className="flex items-center gap-2.5 cursor-pointer select-none shrink-0"
+            className="flex items-center gap-2 cursor-pointer select-none shrink-0"
             onClick={() => {
               setActivePage('customer');
               setMobileMenuOpen(false);
@@ -186,7 +186,7 @@ export default function Navbar({ activePage, setActivePage }) {
 
           {/* Desktop Navigation */}
           <nav
-            className={`hidden md:flex items-center gap-1 p-1 rounded-2xl ${
+            className={`hidden md:flex items-center gap-0.5 p-1 rounded-2xl ${
               isOperationalMode
                 ? 'bg-slate-900 border border-slate-800/80'
                 : 'bg-slate-100 border border-slate-200/70'
@@ -220,7 +220,7 @@ export default function Navbar({ activePage, setActivePage }) {
                   key={item.id}
                   type="button"
                   onClick={() => setActivePage(item.id)}
-                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${activeBtnClass}`}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${activeBtnClass}`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   <span>{item.label}</span>
@@ -230,7 +230,7 @@ export default function Navbar({ activePage, setActivePage }) {
           </nav>
 
           {/* Right Action Section */}
-          <div className="hidden sm:flex items-center gap-2.5 shrink-0">
+          <div className="hidden sm:flex items-center gap-2 shrink-0">
             {/* Quick Emergency Hotline */}
             <a
               href="tel:081271829301"
@@ -277,7 +277,7 @@ export default function Navbar({ activePage, setActivePage }) {
                   >
                     {user.full_name ? user.full_name.charAt(0).toUpperCase() : 'U'}
                   </div>
-                  <div className="text-left max-w-[135px] truncate">
+                  <div className="text-left max-w-[110px] truncate">
                     <div
                       className={`font-semibold truncate text-[11px] ${
                         isOperationalMode ? 'text-white' : 'text-slate-900'
@@ -314,7 +314,7 @@ export default function Navbar({ activePage, setActivePage }) {
                     }`}
                   >
                     <div
-                      className={`px-4 py-2.5 border-b ${
+                      className={`px-3.5 py-2 border-b ${
                         isOperationalMode ? 'border-slate-800' : 'border-slate-100'
                       }`}
                     >
@@ -513,7 +513,7 @@ export default function Navbar({ activePage, setActivePage }) {
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
           <div
-            className={`md:hidden py-3 border-t space-y-2 ${
+            className={`md:hidden py-2.5 border-t space-y-1.5 ${
               isOperationalMode ? 'border-slate-800' : 'border-slate-200/80'
             }`}
           >
@@ -528,7 +528,7 @@ export default function Navbar({ activePage, setActivePage }) {
                     setActivePage(item.id);
                     setMobileMenuOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                  className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
                     isActive
                       ? item.id === 'customer'
                         ? 'bg-red-600 text-white shadow-sm'
@@ -561,7 +561,7 @@ export default function Navbar({ activePage, setActivePage }) {
 
             {/* Mobile Auth & Switcher Options */}
             <div
-              className={`pt-2.5 border-t flex flex-col gap-2 ${
+              className={`pt-2 border-t flex flex-col gap-1.5 ${
                 isOperationalMode ? 'border-slate-800' : 'border-slate-200/80'
               }`}
             >
@@ -660,37 +660,6 @@ export default function Navbar({ activePage, setActivePage }) {
                     Daftar Mitra
                   </button>
                 </div>
-              )}
-
-              {!isPartnerOrAdmin && (
-                <p
-                  className={`pt-2 text-[11px] ${
-                    isOperationalMode ? 'text-slate-400' : 'text-slate-500'
-                  }`}
-                >
-                  Mitra Bengkel &amp; Toko?{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActivePage('login');
-                      setMobileMenuOpen(false);
-                    }}
-                    className="font-bold underline text-emerald-600"
-                  >
-                    Masuk ke Panel Mitra
-                  </button>
-                  {' | '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActivePage('register');
-                      setMobileMenuOpen(false);
-                    }}
-                    className="font-bold underline text-emerald-600"
-                  >
-                    Daftar Mitra
-                  </button>
-                </p>
               )}
             </div>
           </div>
