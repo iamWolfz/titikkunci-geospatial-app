@@ -194,6 +194,8 @@ const ISSUE_OPTIONS = [
     fee: 25000,
     feeTag: '+Rp 25rb',
     desc: 'Tambal tubeless / bongkar ganti ban dalam di lokasi',
+    symptom: 'Tekanan ban turun, ban soft/bonceng terasa oleng.',
+    duration: '~15–25 mnt',
     partName: 'Ban Dalam / Pentil / Cairan Tubeless',
     partPriceRange: 'Rp 25.000 - Rp 45.000',
     icon: Wrench,
@@ -204,6 +206,8 @@ const ISSUE_OPTIONS = [
     fee: 30000,
     feeTag: '+Rp 30rb',
     desc: 'Jumper aki darurat, cek sekring, atau kabel putus',
+    symptom: 'Starter lemah, lampu redup, indikator mati total.',
+    duration: '~15–20 mnt',
     partName: 'Sekring / Kiprok / Aki Kering',
     partPriceRange: 'Rp 15.000 - Rp 185.000',
     icon: Zap,
@@ -214,6 +218,8 @@ const ISSUE_OPTIONS = [
     fee: 30000,
     feeTag: '+Rp 30rb',
     desc: 'Sambung rantai putus, setel rantai, atau rem macet',
+    symptom: 'Rantai selip/putus, tuas rem keras atau blong.',
+    duration: '~20–30 mnt',
     partName: 'Sambungan Rantai / Kampas Rem',
     partPriceRange: 'Rp 20.000 - Rp 55.000',
     icon: Link2,
@@ -224,6 +230,8 @@ const ISSUE_OPTIONS = [
     fee: 40000,
     feeTag: '+Rp 40rb',
     desc: 'Cek pengapian busi, karburator, atau sistem injeksi',
+    symptom: 'Mesin sulit hidup, brengsek, atau mati saat gas.',
+    duration: '~25–35 mnt',
     partName: 'Busi Standar / Cop Busi / Selang Bensin',
     partPriceRange: 'Rp 20.000 - Rp 50.000',
     icon: Flame,
@@ -234,6 +242,8 @@ const ISSUE_OPTIONS = [
     fee: 50000,
     feeTag: '+Rp 50rb',
     desc: 'Dorong / evakuasi motor menuju bengkel terdekat',
+    symptom: 'Mesin tidak menyala sama sekali, perlu evakuasi.',
+    duration: '~25–40 mnt',
     partName: 'Cadangan Part Darurat (Opsional)',
     partPriceRange: 'Sesuai Kebutuhan di Bengkel',
     icon: Truck,
@@ -330,6 +340,9 @@ export default function CustomerEmergency() {
 
   const [customerName, setCustomerName] = useState(initialIdentity.name);
   const [customerPhone, setCustomerPhone] = useState(initialIdentity.phone);
+
+  // Simulasi langganan B2C: TitikKunci Pass membebaskan tarif dasar zona.
+  const [usePass, setUsePass] = useState(false);
 
   // State hasil optimasi rute jalan raya nyata (OSRM + bobot kepadatan & waktu)
   const [roadRouteResult, setRoadRouteResult] = useState(null);
@@ -707,12 +720,14 @@ export default function CustomerEmergency() {
     const distanceCost = Math.round(
       activeRouteSource.totalKm * detectedZone.rate_per_km
     );
-    const totalCost =
-      detectedZone.base_rate + distanceCost + selectedIssue.fee;
+    const baseRateApplied = usePass ? 0 : detectedZone.base_rate;
+    const totalCost = baseRateApplied + distanceCost + selectedIssue.fee;
 
     return {
       ...activeRouteSource,
       distanceCost,
+      baseRateApplied,
+      passSavings: usePass ? detectedZone.base_rate : 0,
       totalCost,
     };
   }, [
@@ -721,6 +736,7 @@ export default function CustomerEmergency() {
     instantFallbackDispatch,
     detectedZone,
     selectedIssue,
+    usePass,
   ]);
 
   const isCustomerIdentityValid =
@@ -739,6 +755,9 @@ export default function CustomerEmergency() {
       `Singgah Toko Onderdil: ${orderObj.store_name || 'Langsung ke lokasi'}`,
       `Patokan / Motor: ${orderObj.notes || '-'}`,
       `Estimasi Total Jasa & Jarak${kmInfo}: Rp ${Number(orderObj.total_cost).toLocaleString('id-ID')}`,
+      ...(orderObj.pass_active
+        ? [`TitikKunci Pass Aktif — hemat Rp ${Number(orderObj.pass_savings || 0).toLocaleString('id-ID')} (tarif dasar zona Rp 0).`]
+        : []),
       `Titik Lokasi GPS: ${mapsPin}`,
     ].join('\n');
 
@@ -777,6 +796,9 @@ export default function CustomerEmergency() {
       },
       issue_type: selectedIssue.label,
       notes: notes.trim(),
+      pass_active: usePass,
+      pass_savings: dispatchCalculation.passSavings,
+      base_rate_applied: dispatchCalculation.baseRateApplied,
       total_cost: dispatchCalculation.totalCost,
       total_km: dispatchCalculation.totalKm,
       eta_minutes: dispatchCalculation.etaMinutes,
@@ -856,7 +878,7 @@ export default function CustomerEmergency() {
       : 1;
 
   const geofenceWarningBanner = !activeOrder && isOutsideCoverage && (
-    <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-900 text-xs flex items-start gap-2.5">
+    <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-900 text-xs flex items-start gap-2.5">
       <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
       <div className="space-y-0.5">
         <div className="font-extrabold text-red-900">
@@ -874,17 +896,17 @@ export default function CustomerEmergency() {
       {/* Compact Clean Daylight Header (Judul jelas tanpa pemotongan teks di layar HP) */}
       <div className="flex items-center justify-between gap-2.5 px-0.5">
         <div className="min-w-0 flex-1">
-          <h1 className="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-snug">
+          <h1 className="text-lg sm:text-2xl font-extrabold text-zinc-900 tracking-tight leading-snug">
             Layanan Darurat Motor
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 hidden sm:block mt-0.5">
+          <p className="text-xs sm:text-sm text-zinc-600 hidden sm:block mt-0.5">
             Tap lokasi motor mogok pada peta GIS Pangkalpinang &amp; Balunijuk untuk melihat montir dan rute tercepat.
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 sm:gap-2 bg-white border border-slate-200/80 shadow-xs px-2.5 sm:px-3 py-1.5 rounded-full shrink-0">
+        <div className="inline-flex items-center gap-1.5 sm:gap-2 bg-white border border-zinc-300/80 shadow-xs px-2.5 sm:px-3 py-1.5 rounded-full shrink-0">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="text-[11px] sm:text-xs font-bold text-slate-900 whitespace-nowrap">
+          <span className="text-[11px] sm:text-xs font-bold text-zinc-900 whitespace-nowrap">
             {siagaMechanics.length} Montir Siaga
           </span>
         </div>
@@ -892,7 +914,7 @@ export default function CustomerEmergency() {
 
       {/* Notifikasi Status */}
       {statusBanner && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center justify-between shadow-xs">
+        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span className="font-medium">{statusBanner}</span>
@@ -932,61 +954,76 @@ export default function CustomerEmergency() {
 
           {/* Strip 1 Baris: Zona & Posko Terdekat | Jarak/ETA | Estimasi Tarif */}
           <div
-            className={`bg-white rounded-2xl border shadow-sm px-3.5 py-2.5 sm:px-4 ${
+            className={`bg-white rounded-lg border shadow-sm px-3.5 py-2.5 sm:px-4 ${
               !activeOrder && isOutsideCoverage
                 ? 'border-red-300'
-                : 'border-slate-200/80'
+                : 'border-zinc-300/80'
             }`}
           >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-x-5 text-xs">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <span
-                  className={`w-2 h-2 rounded-full shrink-0 ${getZoneDotColor(
-                    detectedZone.id
-                  )}`}
-                />
-                <span
-                  className={`font-semibold truncate ${
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+              {/* Kolom kiri: identitas zona & posko — tidak dipangkas elipsis */}
+              <div className="min-w-0 space-y-1">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${getZoneDotColor(
+                      detectedZone.id
+                    )}`}
+                  />
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">
+                    Zona
+                  </span>
+                </div>
+                <p
+                  className={`break-words leading-tight font-semibold ${
                     !activeOrder && isOutsideCoverage
                       ? 'text-red-600'
-                      : 'text-slate-500'
+                      : 'text-zinc-900'
                   }`}
                 >
                   {telemetryZoneName}
-                </span>
-                <span className="text-slate-300">•</span>
-                <span className="font-bold text-slate-900 truncate max-w-[130px] sm:max-w-[190px]">
+                </p>
+                <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">
+                  Pos Montir
+                </p>
+                <p className="break-words leading-tight font-bold text-zinc-900">
                   {!activeOrder && isOutsideCoverage
                     ? 'Di Luar Jangkauan'
                     : telemetryMechanicName}
-                </span>
+                </p>
               </div>
 
-              <div className="flex items-center gap-1.5 font-mono font-bold text-slate-900 whitespace-nowrap">
-                <span>{telemetryKm.toFixed(2)} km</span>
-                <span className="text-emerald-700">~{telemetryEta} mnt</span>
-                {telemetryTrafficLabel && (
-                  <span className="font-sans text-[10px] font-semibold text-slate-500">
-                    {telemetryTrafficLabel}
-                  </span>
-                )}
-              </div>
-
-              <div className="ml-auto flex items-center gap-2 whitespace-nowrap">
-                <span className="text-[11px] font-medium text-slate-500">
-                  Estimasi Tarif
-                </span>
-                <span
-                  className={`text-base sm:text-lg font-black tracking-tight ${
-                    !activeOrder && isOutsideCoverage
-                      ? 'text-slate-400'
-                      : 'text-red-600'
-                  }`}
-                >
-                  {!activeOrder && isOutsideCoverage
-                    ? 'Di Luar Zona'
-                    : `Rp ${telemetryCost.toLocaleString('id-ID')}`}
-                </span>
+              {/* Kolom kanan: metrik rute & tarif — label di atas angka */}
+              <div className="min-w-0 space-y-1.5 text-right">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">
+                    Jarak / ETA
+                  </p>
+                  <p className="metric font-bold text-zinc-900">
+                    {telemetryKm.toFixed(2)} km{' '}
+                    <span className="text-emerald-700">~{telemetryEta} mnt</span>
+                  </p>
+                  {telemetryTrafficLabel && (
+                    <p className="text-[10px] font-semibold text-zinc-500">
+                      {telemetryTrafficLabel}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">
+                    Estimasi Tarif
+                  </p>
+                  <p
+                    className={`metric text-base sm:text-lg font-black tracking-tight ${
+                      !activeOrder && isOutsideCoverage
+                        ? 'text-zinc-400'
+                        : 'text-red-600'
+                    }`}
+                  >
+                    {!activeOrder && isOutsideCoverage
+                      ? 'Di Luar Zona'
+                      : `Rp ${telemetryCost.toLocaleString('id-ID')}`}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -998,20 +1035,29 @@ export default function CustomerEmergency() {
             /* ================================================================
                MODE PELACAKAN AKTIF: Tracker Progres 3 Tahap
                ================================================================ */
-            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-md p-5 sm:p-6 space-y-5">
+            <div className="bg-white rounded-xl border border-zinc-300/80 shadow-md p-5 sm:p-6 space-y-5">
               {/* Header Order Aktif */}
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-500 font-mono">
+                    <span className="text-xs font-bold text-zinc-500 metric">
                       ORDER #{activeOrder.order_id}
                     </span>
                     <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                       Live Sync
                     </span>
+                    {activeOrder.pass_active && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                        <ShieldCheck className="w-3 h-3" />
+                        <span className="metric">
+                          TitikKunci Pass · Hemat Rp{' '}
+                          {Number(activeOrder.pass_savings || 0).toLocaleString('id-ID')}
+                        </span>
+                      </span>
+                    )}
                   </div>
-                  <h2 className="text-base sm:text-lg font-extrabold text-slate-900 mt-1">
+                  <h2 className="text-base sm:text-lg font-extrabold text-zinc-900 mt-1">
                     {activeOrder.order_status === 'PROSES'
                       ? 'Montir Sedang Menuju Lokasi'
                       : 'Menunggu Konfirmasi Montir'}
@@ -1021,7 +1067,7 @@ export default function CustomerEmergency() {
                 <button
                   type="button"
                   onClick={syncMapAndActiveOrder}
-                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors shrink-0"
+                  className="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-zinc-700 transition-colors shrink-0"
                   title="Cek pembaruan status"
                   aria-label="Cek status pesanan"
                 >
@@ -1031,15 +1077,15 @@ export default function CustomerEmergency() {
 
               {/* Transparansi perubahan rute/tarif oleh montir (mode daylight) */}
               {waypointNotice && (
-                <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-sky-900 text-xs flex items-start gap-2">
-                  <Route className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+                <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
+                  <Route className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div className="min-w-0">
                     <div className="font-bold">
                       {waypointNotice.poskoMode
                         ? 'Montir memakai stok posko'
                         : `Montir mengubah rute ke ${waypointNotice.storeName || 'toko rekanan'}`}
                     </div>
-                    <div className="text-[11px] text-sky-800 mt-0.5">
+                    <div className="text-[11px] text-amber-800 mt-0.5">
                       {waypointNotice.poskoMode
                         ? 'Langsung ke lokasi tanpa singgah toko.'
                         : 'Singgah toko rekanan untuk pengecekan/pembelian onderdil.'}{' '}
@@ -1054,7 +1100,7 @@ export default function CustomerEmergency() {
                   <button
                     type="button"
                     onClick={() => setWaypointNotice(null)}
-                    className="ml-auto text-sky-700 hover:text-sky-900 font-bold px-1"
+                    className="ml-auto text-amber-700 hover:text-amber-900 font-bold px-1"
                     aria-label="Tutup pemberitahuan rute"
                   >
                     ×
@@ -1063,7 +1109,7 @@ export default function CustomerEmergency() {
               )}
 
               {/* Tracker Progres 3 Tahap */}
-              <div className="bg-slate-50 rounded-2xl p-4">
+              <div className="bg-concrete rounded-lg p-4">
                 <div className="grid grid-cols-3 gap-2 relative">
                   {[
                     { step: 1, label: 'Menunggu Konfirmasi' },
@@ -1082,7 +1128,7 @@ export default function CustomerEmergency() {
                               ? item.step === 2
                                 ? 'bg-amber-500 text-white ring-4 ring-amber-100'
                                 : 'bg-red-600 text-white ring-4 ring-red-100'
-                              : 'bg-slate-200 text-slate-500'
+                              : 'bg-stone-200 text-zinc-500'
                           }`}
                         >
                           {isCompleted ? (
@@ -1094,8 +1140,8 @@ export default function CustomerEmergency() {
                         <span
                           className={`text-[11px] leading-tight mt-2 font-semibold ${
                             isCompleted || isCurrent
-                              ? 'text-slate-900'
-                              : 'text-slate-400'
+                              ? 'text-zinc-900'
+                              : 'text-zinc-400'
                           }`}
                         >
                           {item.label}
@@ -1107,30 +1153,30 @@ export default function CustomerEmergency() {
               </div>
 
               {/* Informasi Montir, Rute, & Tarif */}
-              <div className="bg-slate-50 rounded-2xl p-4 space-y-3 text-xs">
+              <div className="bg-concrete rounded-lg p-4 space-y-3 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-[11px] text-slate-500">Montir Ditugaskan</div>
-                    <div className="font-bold text-slate-900 text-sm mt-0.5">
+                    <div className="text-[11px] text-zinc-500">Montir Ditugaskan</div>
+                    <div className="font-bold text-zinc-900 text-sm mt-0.5">
                       {activeOrder.mechanic_name}
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1 font-mono font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg shrink-0">
+                  <span className="inline-flex items-center gap-1 metric font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg shrink-0">
                     <Phone className="w-3 h-3" />
                     {activeOrder.mechanic_phone}
                   </span>
                 </div>
 
-                <div className="border-t border-slate-200/80 pt-3 space-y-1.5">
+                <div className="border-t border-zinc-300/80 pt-3 space-y-1.5">
                   <div className="flex justify-between gap-2">
-                    <span className="text-slate-500">Kendala:</span>
-                    <span className="font-bold text-slate-900 text-right">
+                    <span className="text-zinc-500">Kendala:</span>
+                    <span className="font-bold text-zinc-900 text-right">
                       {activeOrder.issue_type}
                     </span>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-slate-500">Jalur Rute:</span>
-                    <span className="font-medium text-slate-800 text-right">
+                    <span className="text-zinc-500">Jalur Rute:</span>
+                    <span className="font-medium text-zinc-800 text-right">
                       {activeOrder.store_name
                         ? `Singgah ${activeOrder.store_name}`
                         : 'Langsung ke lokasi'}
@@ -1138,7 +1184,7 @@ export default function CustomerEmergency() {
                         ? ` (${Number(activeOrder.total_km).toFixed(2)} km)`
                         : ''}
                       {['mechanic', 'local'].includes(activeOrder.waypoint_source) && (
-                        <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded-md bg-sky-100 text-sky-700 text-[10px] font-bold align-middle">
+                        <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-700 text-[10px] font-bold align-middle">
                           Diperbarui Montir
                         </span>
                       )}
@@ -1146,22 +1192,22 @@ export default function CustomerEmergency() {
                   </div>
                   {activeOrder.notes && (
                     <div className="flex justify-between gap-2">
-                      <span className="text-slate-500 shrink-0">Patokan:</span>
-                      <span className="text-slate-700 text-right">{activeOrder.notes}</span>
+                      <span className="text-zinc-500 shrink-0">Patokan:</span>
+                      <span className="text-zinc-700 text-right">{activeOrder.notes}</span>
                     </div>
                   )}
                 </div>
 
-                <div className="border-t border-slate-200/80 pt-3 flex items-center justify-between">
+                <div className="border-t border-zinc-300/80 pt-3 flex items-center justify-between">
                   <div>
-                    <div className="text-[11px] text-slate-500">Total Jasa &amp; Jarak</div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">
+                    <div className="text-[11px] text-zinc-500">Total Jasa &amp; Jarak</div>
+                    <div className="text-[10px] text-zinc-500 mt-0.5">
                       {activeOrder.store_name
                         ? 'Harga part dibayar sesuai struk toko'
                         : 'Tanpa biaya tersembunyi'}
                     </div>
                   </div>
-                  <div className="text-xl font-black text-slate-900">
+                  <div className="text-xl font-black text-zinc-900">
                     Rp {Number(activeOrder.total_cost || 0).toLocaleString('id-ID')}
                   </div>
                 </div>
@@ -1173,7 +1219,7 @@ export default function CustomerEmergency() {
                   href={buildWhatsAppUrl(activeOrder)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
+                  className="w-full py-3.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
                 >
                   <span>Chat WhatsApp Montir</span>
                   <ExternalLink className="w-4 h-4" />
@@ -1183,7 +1229,7 @@ export default function CustomerEmergency() {
                   <button
                     type="button"
                     onClick={handleCancelActiveOrder}
-                    className="w-full py-3 px-4 rounded-2xl bg-white hover:bg-red-50 text-red-600 border border-slate-200 hover:border-red-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                    className="w-full py-3 px-4 rounded-lg bg-white hover:bg-red-50 text-red-600 border border-zinc-300 hover:border-red-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
                   >
                     <XCircle className="w-4 h-4" />
                     <span>Batalkan Panggilan</span>
@@ -1195,9 +1241,9 @@ export default function CustomerEmergency() {
             /* ================================================================
                FORMULIR DARURAT 2 TAHAP (Guided Step Card)
                ================================================================ */
-            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-md p-4 sm:p-6 space-y-4">
+            <div className="bg-white rounded-xl border border-zinc-300/80 shadow-md p-4 sm:p-6 space-y-4">
               {/* Step Indicator Bar */}
-              <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-slate-100">
+              <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-zinc-200">
                 <div className="flex items-center gap-2">
                   <span
                     className={`w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center ${
@@ -1212,17 +1258,17 @@ export default function CustomerEmergency() {
                     type="button"
                     onClick={() => setFormStep(1)}
                     className={`text-xs font-bold ${
-                      formStep === 1 ? 'text-slate-900' : 'text-slate-500 hover:text-slate-900'
+                      formStep === 1 ? 'text-zinc-900' : 'text-zinc-500 hover:text-zinc-900'
                     }`}
                   >
                     Kendala
                   </button>
-                  <span className="text-slate-300">/</span>
+                  <span className="text-zinc-300">/</span>
                   <span
                     className={`w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center ${
                       formStep === 2
                         ? 'bg-red-600 text-white'
-                        : 'bg-slate-100 text-slate-500'
+                        : 'bg-stone-100 text-zinc-500'
                     }`}
                   >
                     2
@@ -1234,14 +1280,14 @@ export default function CustomerEmergency() {
                       if (!isOutsideCoverage) setFormStep(2);
                     }}
                     className={`text-xs font-bold disabled:opacity-45 disabled:cursor-not-allowed ${
-                      formStep === 2 ? 'text-slate-900' : 'text-slate-500 hover:text-slate-900'
+                      formStep === 2 ? 'text-zinc-900' : 'text-zinc-500 hover:text-zinc-900'
                     }`}
                   >
                     Konfirmasi
                   </button>
                 </div>
 
-                <span className="text-[11px] font-semibold text-slate-400">
+                <span className="text-[11px] font-semibold text-zinc-400">
                   Langkah {formStep} dari 2
                 </span>
               </div>
@@ -1251,94 +1297,68 @@ export default function CustomerEmergency() {
 
               {formStep === 1 ? (
                 /* ------------------------------------------------------------
-                   LANGKAH 1: Pilih Kendala (Grid 2 Kolom Padat) & Opsi Onderdil
+                   LANGKAH 1: Pilih Kendala (Work-Order Rows) & Opsi Onderdil
                    ------------------------------------------------------------ */
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+                    <h2 className="text-sm sm:text-base font-extrabold text-zinc-900 flex items-center gap-2">
                       <Wrench className="w-4 h-4 text-red-600 shrink-0" />
                       <span>Pilih Kendala Motor</span>
                     </h2>
-                    <span className="text-[11px] text-slate-500 font-medium">
+                    <span className="text-[11px] text-zinc-500 font-medium">
                       Ketuk salah satu
                     </span>
                   </div>
 
-                  {/* Grid 2 Kolom Padat & Ergonomis dengan Deskripsi Singkat */}
-                  <div className="grid grid-cols-2 gap-2.5">
+                  {/* Work-order rows: kendala, gejala teknis, durasi servis, tarif jasa */}
+                  <div className="space-y-1.5">
                     {ISSUE_OPTIONS.map((issue) => {
                       const Icon = issue.icon;
                       const isSelected = selectedIssueId === issue.id;
-                      const isFullWidth = issue.id === 'mogok_stut';
 
                       return (
                         <button
                           key={issue.id}
                           type="button"
                           onClick={() => setSelectedIssueId(issue.id)}
-                          className={`rounded-2xl text-left transition-all p-3 flex flex-col justify-between ${
-                            isFullWidth ? 'col-span-2' : ''
-                          } ${
+                          className={`w-full rounded-lg border text-left transition-colors px-3 py-2.5 flex items-center gap-3 ${
                             isSelected
-                              ? 'bg-red-50/90 ring-2 ring-red-600 text-slate-900 shadow-xs'
-                              : 'bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-slate-700'
+                              ? 'border-red-600 bg-red-50/90 shadow-xs'
+                              : 'border-zinc-300/70 bg-concrete hover:bg-stone-100/80'
                           }`}
                         >
-                          {isFullWidth ? (
-                            <>
-                              <div className="flex items-center justify-between gap-2 w-full">
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <Icon
-                                    className={`w-4 h-4 shrink-0 ${
-                                      isSelected ? 'text-red-600' : 'text-slate-500'
-                                    }`}
-                                  />
-                                  <span className="font-bold text-xs text-slate-900 leading-tight">
-                                    {issue.label}
-                                  </span>
-                                </div>
-                                <span
-                                  className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md shrink-0 ${
-                                    isSelected
-                                      ? 'bg-red-600 text-white'
-                                      : 'bg-white text-slate-600'
-                                  }`}
-                                >
-                                  {issue.feeTag}
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-slate-500 leading-snug mt-1 line-clamp-2">
-                                {issue.desc}
-                              </p>
-                            </>
-                          ) : (
-                            <>
-                              <div>
-                                <div className="flex items-center justify-between gap-1.5 w-full">
-                                  <Icon
-                                    className={`w-4 h-4 shrink-0 ${
-                                      isSelected ? 'text-red-600' : 'text-slate-500'
-                                    }`}
-                                  />
-                                  <span
-                                    className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md shrink-0 ${
-                                      isSelected
-                                        ? 'bg-red-600 text-white'
-                                        : 'bg-white text-slate-600'
-                                    }`}
-                                  >
-                                    {issue.feeTag}
-                                  </span>
-                                </div>
-                                <div className="font-bold text-xs text-slate-900 leading-snug mt-1.5">
-                                  {issue.label}
-                                </div>
-                              </div>
-                              <p className="text-[11px] text-slate-500 leading-snug mt-1 line-clamp-2">
-                                {issue.desc}
-                              </p>
-                            </>
-                          )}
+                          <span
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
+                              isSelected ? 'bg-red-600 text-white' : 'bg-white text-zinc-500'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                              <span className="font-bold text-xs text-zinc-900 leading-tight">
+                                {issue.label}
+                              </span>
+                              <span className="metric text-[10px] font-semibold text-amber-700">
+                                {issue.duration}
+                              </span>
+                            </span>
+                            <span className="mt-0.5 block truncate text-[11px] leading-snug text-zinc-500">
+                              {issue.symptom}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-right">
+                            <span className="block text-[9px] font-bold uppercase tracking-wide text-zinc-500">
+                              Tarif Jasa
+                            </span>
+                            <span
+                              className={`metric text-xs font-extrabold ${
+                                isSelected ? 'text-red-600' : 'text-zinc-900'
+                              }`}
+                            >
+                              Rp {issue.fee.toLocaleString('id-ID')}
+                            </span>
+                          </span>
                         </button>
                       );
                     })}
@@ -1346,14 +1366,14 @@ export default function CustomerEmergency() {
 
                   {/* Opsi Mampir Toko Sparepart */}
                   <div className="space-y-1.5 pt-0.5">
-                    <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                    <label className="flex items-center gap-1.5 text-xs font-bold text-zinc-800">
                       <Store className="w-4 h-4 text-blue-600 shrink-0" />
                       <span>Mampir Toko Sparepart (Opsional)</span>
                     </label>
                     <select
                       value={selectedStoreId}
                       onChange={(e) => setSelectedStoreId(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3 py-2.5 bg-concrete border border-zinc-300 rounded-xl text-xs sm:text-sm font-medium text-zinc-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
                       <option value="">Tanpa Tambahan Onderdil (Langsung ke Lokasi)</option>
                       {storesWithDistance.map((st, idx) => (
@@ -1367,14 +1387,14 @@ export default function CustomerEmergency() {
                     </select>
 
                     {selectedStore && (
-                      <div className="p-2.5 rounded-2xl bg-blue-50/80 text-xs space-y-1">
+                      <div className="p-2.5 rounded-lg bg-blue-50/80 text-xs space-y-1">
                         <div className="font-bold text-blue-900">
                           Rute Singgah: Pos Montir → {selectedStore.name} → Anda
                         </div>
-                        <div className="text-slate-600 text-[11px]">
+                        <div className="text-zinc-600 text-[11px]">
                           {selectedStore.address}
                         </div>
-                        <div className="flex justify-between text-slate-700 pt-0.5 text-[11px]">
+                        <div className="flex justify-between text-zinc-700 pt-0.5 text-[11px]">
                           <span>Est. Harga {selectedIssue.partName}:</span>
                           <span className="font-bold text-blue-900">
                             {selectedIssue.partPriceRange}
@@ -1389,7 +1409,7 @@ export default function CustomerEmergency() {
                     type="button"
                     disabled={isOutsideCoverage}
                     onClick={() => setFormStep(2)}
-                    className="w-full py-3.5 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:shadow-none"
+                    className="w-full py-3.5 px-4 rounded-lg bg-zinc-900 hover:bg-zinc-800 active:bg-zinc-950 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors disabled:bg-stone-200 disabled:text-zinc-400 disabled:cursor-not-allowed disabled:shadow-none"
                   >
                     <span>
                       {isOutsideCoverage
@@ -1408,7 +1428,7 @@ export default function CustomerEmergency() {
                     <button
                       type="button"
                       onClick={() => setFormStep(1)}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 py-1 px-2 -ml-2 rounded-lg hover:bg-slate-100 transition-colors"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-600 hover:text-zinc-900 py-1 px-2 -ml-2 rounded-lg hover:bg-stone-100 transition-colors"
                     >
                       <ArrowLeft className="w-4 h-4" />
                       <span>Ubah Kendala</span>
@@ -1422,7 +1442,7 @@ export default function CustomerEmergency() {
                   {/* Identitas Pelanggan — wajib, tersimpan otomatis */}
                   <div className="space-y-2.5">
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-bold text-slate-800">
+                      <label className="block text-xs font-bold text-zinc-800">
                         Nama Pelanggan <span className="text-red-600">*</span>
                       </label>
                       <input
@@ -1431,11 +1451,11 @@ export default function CustomerEmergency() {
                         onChange={(e) => setCustomerName(e.target.value)}
                         placeholder="Contoh: Nabila Putri"
                         maxLength={60}
-                        className="w-full px-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500"
+                        className="w-full px-3.5 py-3 bg-concrete border border-zinc-300 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-red-500"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-bold text-slate-800">
+                      <label className="block text-xs font-bold text-zinc-800">
                         Nomor WhatsApp Aktif <span className="text-red-600">*</span>
                       </label>
                       <input
@@ -1444,9 +1464,9 @@ export default function CustomerEmergency() {
                         value={customerPhone}
                         onChange={(e) => setCustomerPhone(e.target.value)}
                         placeholder="0812xxxx / 62812xxxx"
-                        className="w-full px-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500"
+                        className="w-full px-3.5 py-3 bg-concrete border border-zinc-300 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-red-500"
                       />
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-zinc-500">
                         Format Indonesia: diawali 08... atau 628..., minimal 10 digit. Nomor ini dipakai montir untuk konfirmasi.
                       </p>
                     </div>
@@ -1454,7 +1474,7 @@ export default function CustomerEmergency() {
 
                   {/* Input Patokan / Merk Motor */}
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-slate-800">
+                    <label className="block text-xs font-bold text-zinc-800">
                       Catatan Patokan / Merk Motor
                     </label>
                     <input
@@ -1462,52 +1482,101 @@ export default function CustomerEmergency() {
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="Contoh: Honda Beat Hitam, depan gerbang UBB"
-                      className="w-full px-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500"
+                      className="w-full px-3.5 py-3 bg-concrete border border-zinc-300 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-red-500"
                     />
                   </div>
 
+                  {/* Simulasi langganan B2C — TitikKunci Pass */}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={usePass}
+                    onClick={() => setUsePass((prev) => !prev)}
+                    className={`w-full rounded-lg border px-3 py-2.5 text-left transition-colors flex items-start gap-3 ${
+                      usePass
+                        ? 'border-emerald-600 bg-emerald-50'
+                        : 'border-zinc-300 bg-concrete hover:bg-stone-100/80'
+                    }`}
+                  >
+                    <ShieldCheck
+                      className={`w-4 h-4 mt-0.5 shrink-0 ${
+                        usePass ? 'text-emerald-600' : 'text-zinc-500'
+                      }`}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                        <span className="text-xs font-bold text-zinc-900">
+                          Gunakan TitikKunci Pass
+                        </span>
+                        <span
+                          className={`metric text-[10px] font-extrabold ${
+                            usePass ? 'text-emerald-700' : 'text-zinc-500'
+                          }`}
+                        >
+                          {usePass
+                            ? `Hemat Rp ${dispatchCalculation.passSavings.toLocaleString('id-ID')}`
+                            : 'Tarif dasar Rp 0'}
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-[11px] leading-snug text-zinc-500">
+                        Member Ojol / Mahasiswa UBB — simulasi langganan; tarif dasar zona jadi Rp 0.
+                      </span>
+                    </span>
+                    <span
+                      className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${
+                        usePass ? 'bg-emerald-600' : 'bg-zinc-300'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${
+                          usePass ? 'left-[18px]' : 'left-0.5'
+                        }`}
+                      />
+                    </span>
+                  </button>
+
                   {/* Rincian Biaya Transparan */}
-                  <div className="bg-slate-50 rounded-2xl p-4 space-y-2.5 text-xs">
+                  <div className="bg-concrete rounded-lg p-4 space-y-2.5 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <span className="font-bold text-zinc-900 flex items-center gap-1.5">
                         <ShieldCheck className="w-4 h-4 text-blue-600" />
                         <span>Rincian Tarif Transparan</span>
                       </span>
-                      <span className="text-[11px] text-slate-500">Standar Bangka</span>
+                      <span className="text-[11px] text-zinc-500">Standar Bangka</span>
                     </div>
 
-                    <div className="space-y-1.5 pt-1 text-slate-600">
+                    <div className="space-y-1.5 pt-1 text-zinc-600">
                       <div className="flex justify-between gap-2">
                         <span>Montir Optimal:</span>
-                        <span className="font-bold text-slate-900 text-right">
+                        <span className="font-bold text-zinc-900 text-right">
                           {dispatchCalculation.mechanic.name}
                         </span>
                       </div>
 
                       <div className="flex justify-between gap-2">
                         <span className="flex items-center gap-1">
-                          <Route className="w-3.5 h-3.5 text-slate-400" />
+                          <Route className="w-3.5 h-3.5 text-zinc-400" />
                           <span>
                             {selectedStore ? 'Total Rute Singgah:' : 'Jarak Jalur Jalan:'}
                           </span>
                         </span>
-                        <span className="font-mono font-bold text-slate-900">
+                        <span className="metric font-bold text-zinc-900">
                           {dispatchCalculation.totalKm.toFixed(2)} km (~
                           {dispatchCalculation.etaMinutes} mnt)
                         </span>
                       </div>
 
                       {selectedStore && (
-                        <div className="pl-2 border-l-2 border-blue-300 space-y-0.5 text-[11px] text-slate-500">
+                        <div className="pl-2 border-l-2 border-blue-300 space-y-0.5 text-[11px] text-zinc-500">
                           <div className="flex justify-between">
                             <span>Pos Montir → Toko Part:</span>
-                            <span className="font-mono text-slate-700">
+                            <span className="metric text-zinc-700">
                               {dispatchCalculation.leg1Km.toFixed(2)} km
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span>Toko Part → Lokasi Anda:</span>
-                            <span className="font-mono text-slate-700">
+                            <span className="metric text-zinc-700">
                               {dispatchCalculation.leg2Km.toFixed(2)} km
                             </span>
                           </div>
@@ -1515,38 +1584,60 @@ export default function CustomerEmergency() {
                       )}
                     </div>
 
-                    <details className="group border-t border-slate-200/80 pt-2.5">
-                      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[11px] font-bold text-slate-700 [&::-webkit-details-marker]:hidden">
+                    <details className="group border-t border-zinc-300/80 pt-2.5">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[11px] font-bold text-zinc-700 [&::-webkit-details-marker]:hidden">
                         <span>Lihat rincian komponen tarif</span>
-                        <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                        <ChevronDown className="w-3.5 h-3.5 shrink-0 text-zinc-400 transition-transform group-open:rotate-180" />
                       </summary>
-                      <div className="mt-2 space-y-1.5 text-slate-600">
+                      <div className="mt-2 space-y-1.5 text-zinc-600">
                         <div className="flex justify-between gap-2">
-                          <span>Tarif Dasar ({detectedZone.name.split(' - ')[0]}):</span>
-                          <span className="font-mono font-semibold text-slate-900">
-                            Rp {detectedZone.base_rate.toLocaleString('id-ID')}
+                          <span>
+                            Tarif Dasar ({detectedZone.name.split(' - ')[0]}):
+                            {usePass && (
+                              <span className="ml-1.5 font-bold text-emerald-700">
+                                Pass Aktif
+                              </span>
+                            )}
+                          </span>
+                          <span className="metric font-semibold">
+                            {usePass && (
+                              <span className="mr-1.5 text-zinc-400 line-through">
+                                Rp {detectedZone.base_rate.toLocaleString('id-ID')}
+                              </span>
+                            )}
+                            <span className="text-zinc-900">
+                              Rp {dispatchCalculation.baseRateApplied.toLocaleString('id-ID')}
+                            </span>
                           </span>
                         </div>
+                        {usePass && (
+                          <div className="flex justify-between gap-2 text-emerald-700">
+                            <span>Penghematan TitikKunci Pass:</span>
+                            <span className="metric font-bold">
+                              -Rp {dispatchCalculation.passSavings.toLocaleString('id-ID')}
+                            </span>
+                          </div>
+                        )}
                         <div className="flex justify-between gap-2">
                           <span>
                             Tarif Jarak ({dispatchCalculation.totalKm.toFixed(2)} km):
                           </span>
-                          <span className="font-mono font-semibold text-slate-900">
+                          <span className="metric font-semibold text-zinc-900">
                             Rp {dispatchCalculation.distanceCost.toLocaleString('id-ID')}
                           </span>
                         </div>
                         <div className="flex justify-between gap-2">
                           <span>Biaya Jasa ({selectedIssue.label}):</span>
-                          <span className="font-mono font-semibold text-slate-900">
+                          <span className="metric font-semibold text-zinc-900">
                             Rp {selectedIssue.fee.toLocaleString('id-ID')}
                           </span>
                         </div>
                       </div>
                     </details>
 
-                    <div className="border-t border-slate-200 pt-3 flex items-center justify-between gap-2">
+                    <div className="border-t border-zinc-300 pt-3 flex items-center justify-between gap-2">
                       <div>
-                        <div className="text-[11px] font-medium text-slate-500">
+                        <div className="text-[11px] font-medium text-zinc-500">
                           Total Estimasi Biaya
                         </div>
                         <div className="text-[10px] text-emerald-700 font-semibold">
@@ -1555,13 +1646,13 @@ export default function CustomerEmergency() {
                             : 'Bayar langsung ke montir'}
                         </div>
                       </div>
-                      <div className="text-2xl font-black text-slate-900 tracking-tight">
+                      <div className="metric text-2xl font-black text-zinc-900 tracking-tight">
                         Rp {dispatchCalculation.totalCost.toLocaleString('id-ID')}
                       </div>
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-2xl bg-blue-50/80 text-[11px] text-slate-700 flex items-start gap-2">
+                  <div className="p-3 rounded-lg bg-blue-50/80 text-[11px] text-zinc-700 flex items-start gap-2">
                     <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                     <span>
                       Estimasi tarif hanya mencakup tarif dasar zona, jarak rute jalan, dan
@@ -1578,7 +1669,7 @@ export default function CustomerEmergency() {
                     type="button"
                     onClick={handleDispatchOrder}
                     disabled={submitting || isOutsideCoverage || !isCustomerIdentityValid}
-                    className="w-full py-4 px-4 rounded-2xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-extrabold text-sm tracking-wide shadow-lg shadow-red-600/20 flex items-center justify-center gap-2 transition-colors disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:shadow-none"
+                    className="w-full py-4 px-4 rounded-lg bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-extrabold text-sm tracking-wide shadow-lg shadow-red-600/20 flex items-center justify-center gap-2 transition-colors disabled:bg-stone-200 disabled:text-zinc-400 disabled:cursor-not-allowed disabled:shadow-none"
                   >
                     {submitting ? (
                       <span>Menghubungkan Montir Terdekat...</span>

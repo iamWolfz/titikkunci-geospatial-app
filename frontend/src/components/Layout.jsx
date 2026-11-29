@@ -5,7 +5,7 @@ import { ShieldCheck, MapPin, Wrench, Database } from 'lucide-react';
 export default function Layout({ children, activePage, setActivePage }) {
   // Adaptive Hybrid Theme:
   // - customer / login / register -> Clean Daylight Mode (terbaca tajam di bawah sinar matahari)
-  // - mechanic / admin            -> Minimalist Dark Slate (nyaman untuk pemantauan operasional)
+  // - mechanic / admin            -> Karbon & Aspal (zinc) — nyaman untuk pemantauan operasional
   const isOperationalMode = activePage === 'mechanic' || activePage === 'admin';
   const isCustomerPage = activePage === 'customer';
 
@@ -13,8 +13,8 @@ export default function Layout({ children, activePage, setActivePage }) {
     <div
       className={`min-h-screen overflow-x-hidden flex flex-col font-sans transition-colors duration-200 ${
         isOperationalMode
-          ? 'bg-slate-950 text-slate-100 selection:bg-red-500 selection:text-white'
-          : 'bg-slate-50 text-slate-900 selection:bg-red-600 selection:text-white'
+          ? 'bg-zinc-950 text-zinc-100 selection:bg-red-500 selection:text-white'
+          : 'bg-concrete text-zinc-900 selection:bg-red-600 selection:text-white'
       }`}
     >
       {/* Top Adaptive Navbar */}
@@ -33,13 +33,13 @@ export default function Layout({ children, activePage, setActivePage }) {
 
       {/* Footer ringkas 1 baris khusus halaman pelanggan agar fokus darurat tidak terpecah */}
       {isCustomerPage ? (
-        <footer className="border-t border-slate-200/80 bg-white text-[11px] py-2.5 px-4">
+        <footer className="border-t border-zinc-300/80 bg-white text-[11px] py-2.5 px-4">
           <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
-            <span className="font-medium text-slate-600">
+            <span className="font-medium text-zinc-600">
               © 2026 TitikKunci Bangka Belitung
             </span>
-            <span className="text-slate-300">|</span>
-            <span className="font-medium text-slate-600">Mitra Bengkel &amp; Toko?</span>
+            <span className="text-zinc-300">|</span>
+            <span className="font-medium text-zinc-600">Mitra Bengkel &amp; Toko?</span>
             <button
               type="button"
               onClick={() => setActivePage('login')}
@@ -53,8 +53,8 @@ export default function Layout({ children, activePage, setActivePage }) {
         <footer
           className={`block border-t text-xs py-8 mt-10 ${
             isOperationalMode
-              ? 'bg-slate-950 border-slate-800/80 text-slate-400'
-              : 'bg-white border-slate-200/80 text-slate-600'
+              ? 'bg-zinc-950 border-zinc-800/80 text-zinc-400'
+              : 'bg-white border-zinc-300/80 text-zinc-600'
           }`}
         >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -66,7 +66,7 @@ export default function Layout({ children, activePage, setActivePage }) {
                 </div>
                 <span
                   className={`font-bold text-base ${
-                    isOperationalMode ? 'text-white' : 'text-slate-900'
+                    isOperationalMode ? 'text-white' : 'text-zinc-900'
                   }`}
                 >
                   TitikKunci Bangka Belitung
@@ -74,23 +74,23 @@ export default function Layout({ children, activePage, setActivePage }) {
               </div>
               <p
                 className={`text-xs leading-relaxed max-w-md ${
-                  isOperationalMode ? 'text-slate-400' : 'text-slate-600'
+                  isOperationalMode ? 'text-zinc-400' : 'text-zinc-600'
                 }`}
               >
                 Sistem Informasi Geografis (GIS) layanan darurat montir motor terpadu untuk wilayah{' '}
-                <strong className={isOperationalMode ? 'text-slate-200' : 'text-slate-900'}>
+                <strong className={isOperationalMode ? 'text-zinc-200' : 'text-zinc-900'}>
                   Balunijuk (Kampus UBB)
                 </strong>
                 , koridor{' '}
-                <strong className={isOperationalMode ? 'text-slate-200' : 'text-slate-900'}>
+                <strong className={isOperationalMode ? 'text-zinc-200' : 'text-zinc-900'}>
                   Selindung – Gabek
                 </strong>
                 ,{' '}
-                <strong className={isOperationalMode ? 'text-slate-200' : 'text-slate-900'}>
+                <strong className={isOperationalMode ? 'text-zinc-200' : 'text-zinc-900'}>
                   Pusat Kota Pangkalpinang
                 </strong>
                 , hingga{' '}
-                <strong className={isOperationalMode ? 'text-slate-200' : 'text-slate-900'}>
+                <strong className={isOperationalMode ? 'text-zinc-200' : 'text-zinc-900'}>
                   Semabung – Bukit Intan – Air Itam
                 </strong>{' '}
                 (6 Posko &amp; 4 Toko Part).
@@ -108,14 +108,14 @@ export default function Layout({ children, activePage, setActivePage }) {
             <div>
               <h4
                 className={`font-bold mb-2.5 uppercase tracking-wider text-[11px] ${
-                  isOperationalMode ? 'text-slate-200' : 'text-slate-900'
+                  isOperationalMode ? 'text-zinc-200' : 'text-zinc-900'
                 }`}
               >
                 Posko &amp; Cakupan Wilayah
               </h4>
               <ul
                 className={`space-y-1.5 text-xs ${
-                  isOperationalMode ? 'text-slate-400' : 'text-slate-600'
+                  isOperationalMode ? 'text-zinc-400' : 'text-zinc-600'
                 }`}
               >
                 <li className="flex items-center gap-1.5">
@@ -156,14 +156,14 @@ export default function Layout({ children, activePage, setActivePage }) {
             <div>
               <h4
                 className={`font-bold mb-2.5 uppercase tracking-wider text-[11px] ${
-                  isOperationalMode ? 'text-slate-200' : 'text-slate-900'
+                  isOperationalMode ? 'text-zinc-200' : 'text-zinc-900'
                 }`}
               >
                 Teknologi Spasial
               </h4>
               <ul
                 className={`space-y-1.5 text-xs ${
-                  isOperationalMode ? 'text-slate-400' : 'text-slate-600'
+                  isOperationalMode ? 'text-zinc-400' : 'text-zinc-600'
                 }`}
               >
                 <li className="flex items-center gap-1.5">
@@ -184,8 +184,8 @@ export default function Layout({ children, activePage, setActivePage }) {
           <div
             className={`border-t pt-4 mb-2 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] ${
               isOperationalMode
-                ? 'border-slate-800/80 text-slate-400'
-                : 'border-slate-200/80 text-slate-600'
+                ? 'border-zinc-800/80 text-zinc-400'
+                : 'border-zinc-300/80 text-zinc-600'
             }`}
           >
             <span>Mitra Bengkel &amp; Toko?</span>
@@ -214,8 +214,8 @@ export default function Layout({ children, activePage, setActivePage }) {
           <div
             className={`border-t pt-6 flex flex-col sm:flex-row items-center justify-between text-[11px] gap-2 ${
               isOperationalMode
-                ? 'border-slate-800/80 text-slate-500'
-                : 'border-slate-200/80 text-slate-500'
+                ? 'border-zinc-800/80 text-zinc-500'
+                : 'border-zinc-300/80 text-zinc-500'
             }`}
           >
             <p>
@@ -224,7 +224,7 @@ export default function Layout({ children, activePage, setActivePage }) {
             </p>
             <p className="flex items-center gap-2 font-medium">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className={isOperationalMode ? 'text-slate-400' : 'text-slate-700'}>
+              <span className={isOperationalMode ? 'text-zinc-400' : 'text-zinc-700'}>
                 Sistem GIS Aktif &amp; Siaga 24 Jam
               </span>
             </p>

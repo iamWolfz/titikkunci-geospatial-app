@@ -92,29 +92,29 @@ export default function Login({ setActivePage }) {
 
   return (
     <div className="max-w-md mx-auto py-4 sm:py-8">
-      <div className="bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-8 shadow-md">
+      <div className="bg-white border border-zinc-300/80 rounded-xl p-6 sm:p-8 shadow-md">
         {/* Header */}
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-red-600 shadow-sm mb-3">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-lg bg-red-600 shadow-sm mb-3">
             <Wrench className="w-7 h-7 text-white" />
           </div>
-          <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
+          <h2 className="text-xl font-extrabold text-zinc-900 tracking-tight">
             Masuk ke TitikKunci
           </h2>
-          <p className="text-xs text-slate-600 mt-1">
+          <p className="text-xs text-zinc-600 mt-1">
             Layanan Montir Darurat Pangkalpinang - Kampus UBB Balunijuk
           </p>
         </div>
 
         {/* Role Toggle Selector — khusus Mitra & Admin GIS */}
-        <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-2xl mb-6">
+        <div className="grid grid-cols-2 gap-1 p-1 bg-stone-100 rounded-lg mb-6">
           <button
             type="button"
             onClick={() => handleRoleTabChange('mechanic')}
             className={`py-2.5 px-1 text-xs font-bold rounded-xl transition-colors ${
               role === 'mechanic'
                 ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                : 'text-zinc-600 hover:text-zinc-900'
             }`}
           >
             Montir
@@ -124,8 +124,8 @@ export default function Login({ setActivePage }) {
             onClick={() => handleRoleTabChange('admin')}
             className={`py-2.5 px-1 text-xs font-bold rounded-xl transition-colors ${
               role === 'admin'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-zinc-900 text-white shadow-xs'
+                : 'text-zinc-600 hover:text-zinc-900'
             }`}
           >
             Admin GIS
@@ -133,14 +133,14 @@ export default function Login({ setActivePage }) {
         </div>
 
         {errorMessage && (
-          <div className="mb-4 p-3.5 rounded-2xl bg-red-50 text-red-800 text-xs flex items-center gap-2 font-medium">
+          <div className="mb-4 p-3.5 rounded-lg bg-red-50 text-red-800 text-xs flex items-center gap-2 font-medium">
             <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {successMessage && (
-          <div className="mb-4 p-3.5 rounded-2xl bg-emerald-50 text-emerald-800 text-xs flex items-center gap-2 font-medium">
+          <div className="mb-4 p-3.5 rounded-lg bg-emerald-50 text-emerald-800 text-xs flex items-center gap-2 font-medium">
             <CheckCircle className="w-4 h-4 shrink-0 text-emerald-600" />
             <span>{successMessage}</span>
           </div>
@@ -149,11 +149,11 @@ export default function Login({ setActivePage }) {
         {/* Login Form */}
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-800 mb-1.5">
+            <label className="block text-xs font-bold text-zinc-800 mb-1.5">
               Nomor WhatsApp / Telepon
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400">
                 <Phone className="w-4 h-4" />
               </div>
               <input
@@ -161,11 +161,11 @@ export default function Login({ setActivePage }) {
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
                 placeholder="Contoh: 081271829301"
-                className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
+                className="w-full pl-10 pr-4 py-3 bg-concrete border border-zinc-300 rounded-xl text-zinc-900 placeholder-zinc-400 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
                 required
               />
             </div>
-            <p className="text-[11px] text-slate-500 mt-1.5">
+            <p className="text-[11px] text-zinc-500 mt-1.5">
               {role === 'mechanic'
                 ? 'Nomor pos montir terdaftar di koridor Balunijuk - Pangkalpinang.'
                 : 'Akun operator pusat monitoring spasial TitikKunci.'}
@@ -175,7 +175,7 @@ export default function Login({ setActivePage }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 px-4 rounded-2xl font-bold text-sm text-white bg-red-600 hover:bg-red-700 active:bg-red-800 transition-colors shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full py-3.5 px-4 rounded-lg font-bold text-sm text-white bg-red-600 hover:bg-red-700 active:bg-red-800 transition-colors shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {loading ? (
               <span>Memproses Otentikasi...</span>
@@ -189,16 +189,16 @@ export default function Login({ setActivePage }) {
         </form>
 
         {/* Alat Bantu Simulasi & Pengujian — dipisah tegas dari form login mitra */}
-        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-4">
-          <p className="mb-3 flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            <UserCheck className="w-3.5 h-3.5 text-slate-400" />
+        <div className="mt-6 rounded-lg border border-dashed border-zinc-300 bg-concrete/60 p-4">
+          <p className="mb-3 flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+            <UserCheck className="w-3.5 h-3.5 text-zinc-400" />
             <span>Alat Bantu Simulasi &amp; Pengujian</span>
           </p>
 
           {/* Simulasi Demo Cepat — 1 klik langsung masuk sesuai peran */}
-          <div className="pt-4 border-t border-slate-200">
-            <p className="text-[11px] font-bold uppercase text-slate-500 tracking-wider mb-3 flex items-center justify-center gap-1.5">
-              <UserCheck className="w-3.5 h-3.5 text-slate-400" />
+          <div className="pt-4 border-t border-zinc-300">
+            <p className="text-[11px] font-bold uppercase text-zinc-500 tracking-wider mb-3 flex items-center justify-center gap-1.5">
+              <UserCheck className="w-3.5 h-3.5 text-zinc-400" />
               <span>Simulasi Demo Cepat</span>
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -208,7 +208,7 @@ export default function Login({ setActivePage }) {
                   quickSwitch('mechanic', '081271829301', 'Pos Montir 1 - Balunijuk UBB (BSM)', 1);
                   setActivePage('mechanic');
                 }}
-                className="px-3 py-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold transition-colors"
+                className="px-3 py-3 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold transition-colors"
               >
                 Masuk sebagai Demo Montir
               </button>
@@ -218,7 +218,7 @@ export default function Login({ setActivePage }) {
                   quickSwitch('admin', '081100001111', 'Admin Dispatch GIS Bangka', 999);
                   setActivePage('admin');
                 }}
-                className="px-3 py-3 rounded-2xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-xs font-bold transition-colors"
+                className="px-3 py-3 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-xs font-bold transition-colors"
               >
                 Masuk sebagai Demo Admin
               </button>
@@ -226,9 +226,9 @@ export default function Login({ setActivePage }) {
           </div>
 
           {/* Quick Demo Credentials */}
-          <div className="mt-4 pt-4 border-t border-slate-200">
-            <p className="text-[11px] font-bold uppercase text-slate-500 tracking-wider mb-3 flex items-center justify-center gap-1.5">
-              <UserCheck className="w-3.5 h-3.5 text-slate-400" />
+          <div className="mt-4 pt-4 border-t border-zinc-300">
+            <p className="text-[11px] font-bold uppercase text-zinc-500 tracking-wider mb-3 flex items-center justify-center gap-1.5">
+              <UserCheck className="w-3.5 h-3.5 text-zinc-400" />
               <span>Akun Siap Pakai (Simulasi Pengujian)</span>
             </p>
             <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
@@ -237,13 +237,13 @@ export default function Login({ setActivePage }) {
                   key={`${acc.role}-${acc.phone}`}
                   type="button"
                   onClick={() => handleQuickFill(acc.phone, acc.role)}
-                  className="w-full p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 text-left text-xs flex items-center justify-between gap-2 transition-colors"
+                  className="w-full p-2.5 rounded-lg bg-concrete hover:bg-stone-100 text-left text-xs flex items-center justify-between gap-2 transition-colors"
                 >
                   <div className="min-w-0">
-                    <span className="font-bold text-slate-900 block truncate">
+                    <span className="font-bold text-zinc-900 block truncate">
                       {acc.name}
                     </span>
-                    <span className="text-[11px] text-slate-500 block mt-0.5">
+                    <span className="text-[11px] text-zinc-500 block mt-0.5">
                       {acc.desc}
                     </span>
                   </div>
@@ -259,7 +259,7 @@ export default function Login({ setActivePage }) {
         </div>
 
         {/* Link to Register */}
-        <div className="mt-5 text-center text-xs text-slate-600">
+        <div className="mt-5 text-center text-xs text-zinc-600">
           Belum punya akun mitra?{' '}
           <button
             type="button"

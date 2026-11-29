@@ -3,8 +3,8 @@
 ## Architecture & Stack
 - **Root:** `frontend/` (React, Vite, Tailwind CSS, Leaflet.js, Lucide Icons) & `backend/` (Node.js ES Modules, Express, MySQL `SRID 4326`, OSRM Routing).
 - **Theme System (Adaptive Hybrid):**
-  - **Customer (`CustomerEmergency.jsx`):** *Clean Daylight* (latar terang `slate-50`, kartu putih, aksen `red-600`, `emerald-600`, `slate-900`). Dilarang memakai tema gelap di halaman pelanggan.
-  - **Mechanic & Admin (`MechanicDashboard.jsx`, `AdminMonitoring.jsx`):** *Minimalist Dark* (tema gelap).
+  - **Customer (`CustomerEmergency.jsx`):** *Clean Daylight / Workshop Concrete* (latar terang `#F4F4F0` alias `concrete`, kartu putih tepi tajam, aksen `red-600`, `amber-600`, `emerald-600`, `zinc-900`). Font UI `Plus Jakarta Sans`; angka memakai `JetBrains Mono` via utility `metric`. Dilarang memakai tema gelap di halaman pelanggan.
+  - **Mechanic & Admin (`MechanicDashboard.jsx`, `AdminMonitoring.jsx`):** *Karbon & Aspal* (`zinc-950` latar, `zinc-900` kartu, `zinc-800` border). Font dan `metric` sama seperti halaman pelanggan.
 
 ## Critical Guardrails (Do Not Break)
 1. **Spatial & Routing Engine:** Pertahankan logika 4 poligon geofence (`SRID 4326`), kalkulasi rute jalan OSRM multi-stop (`Pos Montir -> Toko Sparepart -> Titik Mogok`) **dan** rute direct (`Pos Montir -> Titik Mogok`), penguncian peta saat order aktif, dan kontrak endpoint `/api` di `frontend/src/services/api.js`. Semua WKT/GeoJSON memakai urutan `(longitude, latitude)`; konversi ke `[lat, lng]` hanya saat diserahkan ke Leaflet. Backend `backend/services/routingService.js` adalah source of truth untuk hitung ulang rute + tarif (fallback Haversine × 1,28 bila OSRM gagal).

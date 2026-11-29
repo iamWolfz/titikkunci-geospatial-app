@@ -57,7 +57,7 @@ function createCustomIcon(type, status = '') {
     bgClass = isSiaga
       ? 'bg-emerald-600 border-white'
       : status === 'OFFLINE'
-      ? 'bg-slate-600 border-slate-200'
+      ? 'bg-zinc-600 border-zinc-300'
       : 'bg-amber-600 border-white';
     svgContent = `
       <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -70,11 +70,11 @@ function createCustomIcon(type, status = '') {
   } else if (type === 'store') {
     const isClosed = status === 'TUTUP' || status === false || status === 0;
     bgClass = isClosed
-      ? 'bg-slate-500 border-slate-200 opacity-80'
-      : 'bg-blue-600 border-white';
+      ? 'bg-zinc-500 border-zinc-300 opacity-80'
+      : 'bg-emerald-600 border-white';
     if (isClosed) {
       badgeHtml = `
-        <span class="absolute -top-1 -right-2 bg-slate-800 text-white rounded-full px-1 py-0.5 text-[8px] font-black leading-tight border border-white shadow-sm whitespace-nowrap">TUTUP</span>
+        <span class="absolute -top-1 -right-2 bg-zinc-800 text-white rounded-full px-1 py-0.5 text-[8px] font-black leading-tight border border-white shadow-sm whitespace-nowrap">TUTUP</span>
       `;
     }
     svgContent = `
@@ -94,7 +94,7 @@ function createCustomIcon(type, status = '') {
       </svg>
     `;
     badgeHtml = `
-      <span class="absolute -bottom-1 -right-1 bg-amber-400 text-slate-900 rounded-full px-1 text-[9px] font-black leading-tight border border-white shadow-sm">SOS</span>
+      <span class="absolute -bottom-1 -right-1 bg-amber-400 text-zinc-900 rounded-full px-1 text-[9px] font-black leading-tight border border-white shadow-sm">SOS</span>
     `;
   }
 
@@ -117,7 +117,7 @@ function createCustomIcon(type, status = '') {
 function createStepBadgeIcon(stepNumber, label, variant = 'emerald', offsetY = -30) {
   const palette = {
     emerald: 'bg-emerald-700 text-white border-emerald-200',
-    blue: 'bg-blue-700 text-white border-blue-200',
+    blue: 'bg-amber-600 text-white border-amber-200',
     red: 'bg-red-600 text-white border-red-200',
   };
   const cls = palette[variant] || palette.emerald;
@@ -131,7 +131,7 @@ function createStepBadgeIcon(stepNumber, label, variant = 'emerald', offsetY = -
     className: 'custom-route-step-badge',
     html: `
       <div style="transform: translate(-50%, ${translateY}); pointer-events: none;" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold whitespace-nowrap shadow-md border ${cls}">
-        <span class="w-3.5 h-3.5 rounded-full bg-white text-slate-900 flex items-center justify-center text-[9px] font-black">${stepNumber}</span>
+        <span class="w-3.5 h-3.5 rounded-full bg-white text-zinc-900 flex items-center justify-center text-[9px] font-black">${stepNumber}</span>
         <span>${label}</span>
       </div>
     `,
@@ -411,7 +411,7 @@ export default function EmergencyMap({
     }
 
     if (mapContainerRef.current) {
-      mapContainerRef.current.style.backgroundColor = isDark ? '#020617' : '#f1f5f9';
+      mapContainerRef.current.style.backgroundColor = isDark ? '#09090b' : '#F4F4F0';
     }
   }, [isDark]);
 
@@ -525,11 +525,12 @@ export default function EmergencyMap({
         `
         <div class="p-1.5 font-sans max-w-xs">
           <div class="flex items-center gap-1.5 mb-1">
-            <span class="font-bold ${storeIsOpen ? 'text-blue-700' : 'text-slate-600'} text-xs">${storeName}</span>
-            <span class="px-1.5 py-0.5 rounded-full text-[9px] font-black ${storeIsOpen ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-700'}">${storeIsOpen ? 'BUKA' : 'TUTUP'}</span>
+            <span class="font-bold ${storeIsOpen ? 'text-zinc-900' : 'text-zinc-600'} text-xs">${storeName}</span>
+            ${store.partner_plan === 'pro' ? '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-amber-100 text-amber-700">MITRA PRO</span>' : ''}
+            <span class="px-1.5 py-0.5 rounded-full text-[9px] font-black ${storeIsOpen ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-200 text-zinc-700'}">${storeIsOpen ? 'BUKA' : 'TUTUP'}</span>
           </div>
-          <p class="text-[11px] text-slate-600 leading-relaxed">${storeAddress}</p>
-          <p class="text-[10px] text-slate-500 mt-1">Jam operasional: ${storeHours}</p>
+          <p class="text-[11px] text-zinc-600 leading-relaxed">${storeAddress}</p>
+          <p class="text-[10px] text-zinc-500 mt-1">Jam operasional: ${storeHours}</p>
         </div>
         `,
         POPUP_OPTIONS
@@ -567,7 +568,7 @@ export default function EmergencyMap({
         `
         <div class="p-1.5 font-sans">
           <div class="flex items-center justify-between gap-2 mb-1">
-            <span class="font-bold text-xs text-slate-900">${mechName}</span>
+            <span class="font-bold text-xs text-zinc-900">${mechName}</span>
             <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${
               isSiaga
                 ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
@@ -576,8 +577,8 @@ export default function EmergencyMap({
               ${mechStatus}
             </span>
           </div>
-          <div class="text-xs text-slate-600">
-            WA: <strong class="text-slate-800">${mechPhone}</strong>
+          <div class="text-xs text-zinc-600">
+            WA: <strong class="text-zinc-800">${mechPhone}</strong>
           </div>
         </div>
         `,
@@ -608,9 +609,9 @@ export default function EmergencyMap({
     }
 
     const boundsPoints = [];
-    const casingColor = isDark ? '#020617' : '#ffffff';
-    const leg1Color = isDark ? '#38bdf8' : '#0284c7';
-    const leg2Color = isDark ? '#f43f5e' : '#dc2626';
+    const casingColor = isDark ? '#09090b' : '#ffffff';
+    const leg1Color = '#d97706'; // kuning transit
+    const leg2Color = '#dc2626'; // merah darurat
 
     if (
       renderRouteLegs?.type === 'multi-stop' &&
@@ -896,10 +897,10 @@ export default function EmergencyMap({
 
   return (
     <div
-      className={`relative w-full rounded-2xl overflow-hidden transition-colors ${
+      className={`relative w-full rounded-lg overflow-hidden transition-colors ${
         isDark
-          ? 'shadow-xl border border-slate-800/90 bg-slate-950'
-          : 'shadow-md border border-slate-200/90 bg-slate-100'
+          ? 'shadow-xl border border-zinc-800/90 bg-zinc-950'
+          : 'shadow-md border border-zinc-300/90 bg-stone-100'
       }`}
       style={{ height }}
     >
@@ -911,7 +912,7 @@ export default function EmergencyMap({
           <div
             className={`pointer-events-auto px-3 py-1.5 rounded-xl text-[11px] font-bold shadow-md flex items-center gap-1.5 border ${
               isDark
-                ? 'bg-slate-900/95 text-amber-300 border-amber-500/40'
+                ? 'bg-zinc-900/95 text-amber-300 border-amber-500/40'
                 : 'bg-amber-50/95 text-amber-900 border-amber-300'
             }`}
           >
@@ -928,11 +929,11 @@ export default function EmergencyMap({
           <div
             className={`pointer-events-auto flex items-center gap-0.5 sm:gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl shadow-md text-xs max-w-full overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden border ${
               isDark
-                ? 'bg-slate-900/95 border-slate-800 text-slate-200'
-                : 'bg-white/95 border-slate-200/90 text-slate-700'
+                ? 'bg-zinc-900/95 border-zinc-800 text-zinc-200'
+                : 'bg-white/95 border-zinc-300/90 text-zinc-700'
             }`}
           >
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-0.5 whitespace-nowrap shrink-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mr-0.5 whitespace-nowrap shrink-0">
               Area:
             </span>
             <button
@@ -946,7 +947,7 @@ export default function EmergencyMap({
             >
               UBB
             </button>
-            <span className={isDark ? 'text-slate-700' : 'text-slate-300'}>|</span>
+            <span className={isDark ? 'text-zinc-700' : 'text-zinc-300'}>|</span>
             <button
               type="button"
               onClick={() => handlePresetLocate('selindung')}
@@ -958,7 +959,7 @@ export default function EmergencyMap({
             >
               Selindung
             </button>
-            <span className={isDark ? 'text-slate-700' : 'text-slate-300'}>|</span>
+            <span className={isDark ? 'text-zinc-700' : 'text-zinc-300'}>|</span>
             <button
               type="button"
               onClick={() => handlePresetLocate('alunalun')}
@@ -970,7 +971,7 @@ export default function EmergencyMap({
             >
               Kota
             </button>
-            <span className={isDark ? 'text-slate-700' : 'text-slate-300'}>|</span>
+            <span className={isDark ? 'text-zinc-700' : 'text-zinc-300'}>|</span>
             <button
               type="button"
               onClick={() => handlePresetLocate('semabung')}
@@ -989,8 +990,8 @@ export default function EmergencyMap({
           <div
             className={`pointer-events-none px-2.5 py-1.5 rounded-xl text-[11px] font-semibold shadow-md flex items-center gap-1.5 border ${
               isDark
-                ? 'bg-slate-900/95 text-emerald-300 border-emerald-500/40'
-                : 'bg-slate-900/90 text-white border-slate-700'
+                ? 'bg-zinc-900/95 text-emerald-300 border-emerald-500/40'
+                : 'bg-zinc-900/90 text-white border-zinc-700'
             }`}
           >
             <Navigation className="w-3 h-3 animate-pulse" />
@@ -1004,8 +1005,8 @@ export default function EmergencyMap({
         <div
           className={`absolute top-14 left-3 z-[850] text-[11px] font-medium px-3 py-1.5 rounded-xl shadow-lg pointer-events-none border ${
             isDark
-              ? 'bg-slate-900/95 text-slate-100 border-slate-700'
-              : 'bg-slate-900/95 text-white border-slate-800'
+              ? 'bg-zinc-900/95 text-zinc-100 border-zinc-700'
+              : 'bg-zinc-900/95 text-white border-zinc-800'
           }`}
         >
           {gpsFeedback}
@@ -1015,20 +1016,20 @@ export default function EmergencyMap({
       {/* Ringkasan Tarif Zona (Zona 1, Zona 2, Zona 3, Zona 4) */}
       {showZoneRates && (
         <div
-          className={`absolute bottom-28 sm:bottom-20 left-3 z-[850] w-80 max-w-[calc(100%-24px)] backdrop-blur-md rounded-2xl shadow-xl p-3.5 pointer-events-auto border ${
+          className={`absolute bottom-28 sm:bottom-20 left-3 z-[850] w-80 max-w-[calc(100%-24px)] backdrop-blur-md rounded-lg shadow-xl p-3.5 pointer-events-auto border ${
             isDark
-              ? 'bg-slate-900/95 border-slate-800 text-slate-100'
-              : 'bg-white/95 border-slate-200 text-slate-900'
+              ? 'bg-zinc-900/95 border-zinc-800 text-zinc-100'
+              : 'bg-white/95 border-zinc-300 text-zinc-900'
           }`}
         >
           <div
             className={`flex items-center justify-between gap-2 pb-2 mb-2 border-b ${
-              isDark ? 'border-slate-800' : 'border-slate-100'
+              isDark ? 'border-zinc-800' : 'border-zinc-200'
             }`}
           >
             <span
               className={`font-extrabold text-xs ${
-                isDark ? 'text-white' : 'text-slate-900'
+                isDark ? 'text-white' : 'text-zinc-900'
               }`}
             >
               Daftar Tarif Dasar per Zona (4 Zona)
@@ -1038,8 +1039,8 @@ export default function EmergencyMap({
               onClick={() => setShowZoneRates(false)}
               className={`p-1 rounded-md transition-colors ${
                 isDark
-                  ? 'text-slate-400 hover:text-white hover:bg-slate-800'
-                  : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+                  ? 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+                  : 'text-zinc-400 hover:text-zinc-700 hover:bg-stone-100'
               }`}
               aria-label="Tutup daftar tarif"
             >
@@ -1053,12 +1054,12 @@ export default function EmergencyMap({
                 <div
                   key={z.id}
                   className={`p-2.5 rounded-xl space-y-0.5 ${
-                    isDark ? 'bg-slate-800/70' : 'bg-slate-50'
+                    isDark ? 'bg-zinc-800/70' : 'bg-concrete'
                   }`}
                 >
                   <div
                     className={`font-bold flex items-center gap-1.5 ${
-                      isDark ? 'text-slate-100' : 'text-slate-900'
+                      isDark ? 'text-zinc-100' : 'text-zinc-900'
                     }`}
                   >
                     <span
@@ -1066,7 +1067,7 @@ export default function EmergencyMap({
                     />
                     <span className="leading-snug">{z.name}</span>
                   </div>
-                  <div className={`pl-4 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                  <div className={`pl-4 ${isDark ? 'text-zinc-300' : 'text-zinc-600'}`}>
                     Dasar:{' '}
                     <strong>Rp {Number(z.base_rate || 10000).toLocaleString('id-ID')}</strong>{' '}
                     • Jarak:{' '}
@@ -1085,13 +1086,13 @@ export default function EmergencyMap({
           <div
             className={`rounded-xl shadow-md p-1 flex flex-col border ${
               isDark
-                ? 'bg-slate-900/95 border-slate-800'
-                : 'bg-white/95 border-slate-200/90'
+                ? 'bg-zinc-900/95 border-zinc-800'
+                : 'bg-white/95 border-zinc-300/90'
             }`}
           >
             <div
               className={`hidden md:flex flex-col divide-y ${
-                isDark ? 'divide-slate-800' : 'divide-slate-100'
+                isDark ? 'divide-zinc-800' : 'divide-zinc-200'
               }`}
             >
               <button
@@ -1099,8 +1100,8 @@ export default function EmergencyMap({
                 onClick={() => handleZoom(1)}
                 className={`p-2.5 rounded-lg transition-colors ${
                   isDark
-                    ? 'hover:bg-slate-800 text-slate-200'
-                    : 'hover:bg-slate-100 text-slate-700'
+                    ? 'hover:bg-zinc-800 text-zinc-200'
+                    : 'hover:bg-stone-100 text-zinc-700'
                 }`}
                 title="Perbesar Peta"
                 aria-label="Perbesar Peta"
@@ -1112,8 +1113,8 @@ export default function EmergencyMap({
                 onClick={() => handleZoom(-1)}
                 className={`p-2.5 rounded-lg transition-colors ${
                   isDark
-                    ? 'hover:bg-slate-800 text-slate-200'
-                    : 'hover:bg-slate-100 text-slate-700'
+                    ? 'hover:bg-zinc-800 text-zinc-200'
+                    : 'hover:bg-stone-100 text-zinc-700'
                 }`}
                 title="Perkecil Peta"
                 aria-label="Perkecil Peta"
@@ -1126,8 +1127,8 @@ export default function EmergencyMap({
               onClick={handleRecenter}
               className={`p-2.5 rounded-lg transition-colors ${
                 isDark
-                  ? 'hover:bg-slate-800 text-slate-200 md:border-t md:border-slate-800'
-                  : 'hover:bg-slate-100 text-slate-700 md:border-t md:border-slate-100'
+                  ? 'hover:bg-zinc-800 text-zinc-200 md:border-t md:border-zinc-800'
+                  : 'hover:bg-stone-100 text-zinc-700 md:border-t md:border-zinc-200'
               }`}
               title="Fokus ke Pin Merah"
               aria-label="Fokus ke Pin Merah"
@@ -1140,15 +1141,15 @@ export default function EmergencyMap({
               type="button"
               onClick={() => setMobileLayersOpen((prev) => !prev)}
               className={`p-2.5 rounded-lg transition-colors border-t ${
-                isDark ? 'border-slate-800' : 'border-slate-100'
+                isDark ? 'border-zinc-800' : 'border-zinc-200'
               } ${
                 mobileLayersOpen
                   ? isDark
-                    ? 'bg-slate-700 text-white'
-                    : 'bg-slate-900 text-white'
+                    ? 'bg-zinc-700 text-white'
+                    : 'bg-zinc-900 text-white'
                   : isDark
-                  ? 'hover:bg-slate-800 text-slate-200'
-                  : 'hover:bg-slate-100 text-slate-700'
+                  ? 'hover:bg-zinc-800 text-zinc-200'
+                  : 'hover:bg-stone-100 text-zinc-700'
               }`}
               title="Filter Lapisan Peta"
               aria-label="Filter Lapisan Peta"
@@ -1161,11 +1162,11 @@ export default function EmergencyMap({
             <div
               className={`rounded-xl shadow-lg p-3 text-xs flex flex-col gap-2 border ${
                 isDark
-                  ? 'bg-slate-900/95 border-slate-800 text-slate-200'
-                  : 'bg-white/95 border-slate-200 text-slate-700'
+                  ? 'bg-zinc-900/95 border-zinc-800 text-zinc-200'
+                  : 'bg-white/95 border-zinc-300 text-zinc-700'
               }`}
             >
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                 Tampilkan di Peta
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
@@ -1177,7 +1178,7 @@ export default function EmergencyMap({
                     setVisibleLayers((prev) => ({ ...prev, zones: next }));
                     setShowZoneRates(next);
                   }}
-                  className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                  className="rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500"
                 />
                 <span>Zona Tarif (1-4)</span>
               </label>
@@ -1188,7 +1189,7 @@ export default function EmergencyMap({
                   onChange={(e) =>
                     setVisibleLayers((prev) => ({ ...prev, mechanics: e.target.checked }))
                   }
-                  className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                  className="rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500"
                 />
                 <span>Pos Montir Motor</span>
               </label>
@@ -1199,7 +1200,7 @@ export default function EmergencyMap({
                   onChange={(e) =>
                     setVisibleLayers((prev) => ({ ...prev, stores: e.target.checked }))
                   }
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  className="rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
                 />
                 <span>Toko Sparepart Motor</span>
               </label>
@@ -1229,8 +1230,8 @@ export default function EmergencyMap({
         <div
           className={`pointer-events-auto self-start sm:self-auto px-2.5 py-1.5 rounded-xl shadow-md text-[10px] sm:text-[11px] flex flex-wrap items-center gap-2 sm:gap-2.5 border ${
             isDark
-              ? 'bg-slate-900/95 border-slate-800 text-slate-200'
-              : 'bg-white/95 border-slate-200/90 text-slate-700'
+              ? 'bg-zinc-900/95 border-zinc-800 text-zinc-200'
+              : 'bg-white/95 border-zinc-300/90 text-zinc-700'
           }`}
         >
           <span className="flex items-center gap-1 font-medium">
@@ -1243,22 +1244,22 @@ export default function EmergencyMap({
             <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-blue-600" /> Toko Buka
           </span>
           <span className="flex items-center gap-1 font-medium">
-            <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-slate-500" /> Toko Tutup
+            <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-zinc-500" /> Toko Tutup
           </span>
 
-          <span className={isDark ? 'text-slate-700' : 'text-slate-300'}>|</span>
+          <span className={isDark ? 'text-zinc-700' : 'text-zinc-300'}>|</span>
 
           <button
             type="button"
             onClick={toggleZoneOverlay}
             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold transition-colors ${
               isDark
-                ? 'bg-slate-800 hover:bg-slate-700 text-slate-100'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-800'
+                ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-100'
+                : 'bg-stone-100 hover:bg-stone-200 text-zinc-800'
             }`}
           >
             <Info
-              className={`w-3 h-3 ${isDark ? 'text-sky-400' : 'text-blue-600'}`}
+              className={`w-3 h-3 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}
             />
             <span>Tarif Zona</span>
           </button>
@@ -1266,7 +1267,7 @@ export default function EmergencyMap({
           {isMultiStopRoute ? (
             <span
               className={`text-[10px] font-bold hidden md:inline ${
-                isDark ? 'text-sky-400' : 'text-sky-700'
+                isDark ? 'text-emerald-400' : 'text-emerald-700'
               }`}
             >
               • 1→2 Toko Part • 2→3 Lokasi

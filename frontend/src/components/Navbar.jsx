@@ -81,7 +81,7 @@ const DEMO_SWITCH_ACCOUNTS = [
     name: 'Admin Dispatch GIS Bangka',
     shortLabel: 'Administrator GIS',
     tag: 'Pusat',
-    lightTagClass: 'text-slate-700 bg-slate-100',
+    lightTagClass: 'text-zinc-700 bg-stone-100',
     darkTagClass: 'text-sky-400 bg-sky-500/10',
   },
 ];
@@ -138,8 +138,8 @@ export default function Navbar({ activePage, setActivePage }) {
     <header
       className={`sticky top-0 z-[1100] backdrop-blur-md border-b transition-colors duration-200 ${
         isOperationalMode
-          ? 'bg-slate-950/95 border-slate-800/80 text-slate-100 shadow-lg'
-          : 'bg-white/95 border-slate-200/80 text-slate-900 shadow-sm'
+          ? 'bg-zinc-950/95 border-zinc-800/80 text-zinc-100 shadow-lg'
+          : 'bg-white/95 border-zinc-300/80 text-zinc-900 shadow-sm'
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -159,7 +159,7 @@ export default function Navbar({ activePage, setActivePage }) {
               <div className="flex items-center gap-2">
                 <span
                   className={`font-extrabold text-base sm:text-lg tracking-tight ${
-                    isOperationalMode ? 'text-white' : 'text-slate-900'
+                    isOperationalMode ? 'text-white' : 'text-zinc-900'
                   }`}
                 >
                   TitikKunci
@@ -167,7 +167,7 @@ export default function Navbar({ activePage, setActivePage }) {
                 <span
                   className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md uppercase tracking-wider ${
                     isOperationalMode
-                      ? 'bg-slate-800 text-slate-300'
+                      ? 'bg-zinc-800 text-zinc-300'
                       : 'bg-red-50 text-red-700'
                   }`}
                 >
@@ -176,20 +176,20 @@ export default function Navbar({ activePage, setActivePage }) {
               </div>
               <p
                 className={`text-[11px] hidden sm:block ${
-                  isOperationalMode ? 'text-slate-400' : 'text-slate-500'
+                  isOperationalMode ? 'text-zinc-400' : 'text-zinc-500'
                 }`}
               >
-                Bengkel Panggil Pangkalpinang & Balunijuk
+                Workshop Telemetry • Pangkalpinang–UBB
               </p>
             </div>
           </div>
 
           {/* Desktop Navigation */}
           <nav
-            className={`hidden md:flex items-center gap-0.5 p-1 rounded-2xl ${
+            className={`hidden md:flex items-center gap-0.5 p-1 rounded-lg ${
               isOperationalMode
-                ? 'bg-slate-900 border border-slate-800/80'
-                : 'bg-slate-100 border border-slate-200/70'
+                ? 'bg-zinc-900 border border-zinc-800/80'
+                : 'bg-stone-100 border border-zinc-300/70'
             }`}
           >
             {navItems.map((item) => {
@@ -201,18 +201,18 @@ export default function Navbar({ activePage, setActivePage }) {
                 if (isOperationalMode) {
                   activeBtnClass =
                     item.id === 'mechanic'
-                      ? 'bg-slate-800 text-emerald-300 shadow-sm'
-                      : 'bg-slate-800 text-sky-300 shadow-sm';
+                      ? 'bg-zinc-800 text-emerald-300 shadow-sm'
+                      : 'bg-zinc-800 text-sky-300 shadow-sm';
                 } else {
                   activeBtnClass =
                     item.id === 'customer'
                       ? 'bg-red-600 text-white shadow-sm'
-                      : 'bg-white text-slate-900 shadow-sm';
+                      : 'bg-white text-zinc-900 shadow-sm';
                 }
               } else {
                 activeBtnClass = isOperationalMode
-                  ? 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/70';
+                  ? 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60'
+                  : 'text-zinc-600 hover:text-zinc-900 hover:bg-white/70';
               }
 
               return (
@@ -236,7 +236,7 @@ export default function Navbar({ activePage, setActivePage }) {
               href="tel:081271829301"
               className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${
                 isOperationalMode
-                  ? 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800'
+                  ? 'bg-zinc-900 border border-zinc-800 text-zinc-300 hover:bg-zinc-800'
                   : 'bg-red-50 border border-red-200/70 text-red-700 hover:bg-red-100/80'
               }`}
               title="Hotline Posko Darurat Balunijuk UBB"
@@ -264,14 +264,14 @@ export default function Navbar({ activePage, setActivePage }) {
                   onClick={() => setUserDropdownOpen((prev) => !prev)}
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs transition-colors ${
                     isOperationalMode
-                      ? 'bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-200'
-                      : 'bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 shadow-xs'
+                      ? 'bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-200'
+                      : 'bg-white border border-zinc-300 hover:bg-concrete text-zinc-800 shadow-xs'
                   }`}
                 >
                   <div
                     className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
                       isOperationalMode
-                        ? 'bg-slate-800 text-emerald-300'
+                        ? 'bg-zinc-800 text-emerald-300'
                         : 'bg-red-100 text-red-700'
                     }`}
                   >
@@ -280,14 +280,14 @@ export default function Navbar({ activePage, setActivePage }) {
                   <div className="text-left max-w-[110px] truncate">
                     <div
                       className={`font-semibold truncate text-[11px] ${
-                        isOperationalMode ? 'text-white' : 'text-slate-900'
+                        isOperationalMode ? 'text-white' : 'text-zinc-900'
                       }`}
                     >
                       {user.full_name}
                     </div>
                     <div
                       className={`text-[10px] capitalize ${
-                        isOperationalMode ? 'text-slate-400' : 'text-slate-500'
+                        isOperationalMode ? 'text-zinc-400' : 'text-zinc-500'
                       }`}
                     >
                       {user.role === 'customer'
@@ -299,7 +299,7 @@ export default function Navbar({ activePage, setActivePage }) {
                   </div>
                   <ChevronDown
                     className={`w-3.5 h-3.5 shrink-0 ${
-                      isOperationalMode ? 'text-slate-400' : 'text-slate-500'
+                      isOperationalMode ? 'text-zinc-400' : 'text-zinc-500'
                     }`}
                   />
                 </button>
@@ -307,27 +307,27 @@ export default function Navbar({ activePage, setActivePage }) {
                 {/* User Dropdown */}
                 {userDropdownOpen && (
                   <div
-                    className={`absolute right-0 mt-2 w-72 rounded-2xl shadow-2xl py-2 z-[1150] text-xs ${
+                    className={`absolute right-0 mt-2 w-72 rounded-lg shadow-2xl py-2 z-[1150] text-xs ${
                       isOperationalMode
-                        ? 'bg-slate-900 border border-slate-800 text-slate-200'
-                        : 'bg-white border border-slate-200 text-slate-800'
+                        ? 'bg-zinc-900 border border-zinc-800 text-zinc-200'
+                        : 'bg-white border border-zinc-300 text-zinc-800'
                     }`}
                   >
                     <div
                       className={`px-3.5 py-2 border-b ${
-                        isOperationalMode ? 'border-slate-800' : 'border-slate-100'
+                        isOperationalMode ? 'border-zinc-800' : 'border-zinc-200'
                       }`}
                     >
                       <p
                         className={`font-bold truncate ${
-                          isOperationalMode ? 'text-white' : 'text-slate-900'
+                          isOperationalMode ? 'text-white' : 'text-zinc-900'
                         }`}
                       >
                         {user.full_name}
                       </p>
                       <p
-                        className={`text-[11px] font-mono mt-0.5 ${
-                          isOperationalMode ? 'text-slate-400' : 'text-slate-500'
+                        className={`text-[11px] metric mt-0.5 ${
+                          isOperationalMode ? 'text-zinc-400' : 'text-zinc-500'
                         }`}
                       >
                         {user.phone_number}
@@ -335,8 +335,8 @@ export default function Navbar({ activePage, setActivePage }) {
                       <span
                         className={`inline-block mt-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
                           isOperationalMode
-                            ? 'bg-slate-800 text-emerald-300'
-                            : 'bg-slate-100 text-slate-700'
+                            ? 'bg-zinc-800 text-emerald-300'
+                            : 'bg-stone-100 text-zinc-700'
                         }`}
                       >
                         Peran:{' '}
@@ -352,12 +352,12 @@ export default function Navbar({ activePage, setActivePage }) {
                     {isPartnerOrAdmin && (
                     <div
                       className={`px-3 py-2 my-1 ${
-                        isOperationalMode ? 'bg-slate-950/60' : 'bg-slate-50'
+                        isOperationalMode ? 'bg-zinc-950/60' : 'bg-concrete'
                       }`}
                     >
                       <p
                         className={`text-[10px] font-bold uppercase mb-1.5 px-1 ${
-                          isOperationalMode ? 'text-slate-400' : 'text-slate-500'
+                          isOperationalMode ? 'text-zinc-400' : 'text-zinc-500'
                         }`}
                       >
                         Simulasi Ganti Peran / Posko:
@@ -375,11 +375,11 @@ export default function Navbar({ activePage, setActivePage }) {
                               className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] flex items-center justify-between transition-colors ${
                                 isCurrent
                                   ? isOperationalMode
-                                    ? 'bg-slate-800 text-white font-semibold'
-                                    : 'bg-white text-slate-900 font-semibold shadow-xs'
+                                    ? 'bg-zinc-800 text-white font-semibold'
+                                    : 'bg-white text-zinc-900 font-semibold shadow-xs'
                                   : isOperationalMode
-                                  ? 'text-slate-300 hover:bg-slate-800/70'
-                                  : 'text-slate-600 hover:bg-white'
+                                  ? 'text-zinc-300 hover:bg-zinc-800/70'
+                                  : 'text-zinc-600 hover:bg-white'
                               }`}
                             >
                               <span className="truncate pr-2">{acc.shortLabel}</span>
@@ -403,7 +403,7 @@ export default function Navbar({ activePage, setActivePage }) {
                     {/* Akses Langsung Panel Mitra & Pendaftaran Mitra */}
                     <div
                       className={`px-2 py-1 border-t space-y-0.5 ${
-                        isOperationalMode ? 'border-slate-800' : 'border-slate-100'
+                        isOperationalMode ? 'border-zinc-800' : 'border-zinc-200'
                       }`}
                     >
                       <button
@@ -414,8 +414,8 @@ export default function Navbar({ activePage, setActivePage }) {
                         }}
                         className={`w-full text-left px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-2 transition-colors ${
                           isOperationalMode
-                            ? 'hover:bg-slate-800 text-emerald-400'
-                            : 'hover:bg-slate-50 text-emerald-700'
+                            ? 'hover:bg-zinc-800 text-emerald-400'
+                            : 'hover:bg-concrete text-emerald-700'
                         }`}
                       >
                         <UserPlus className="w-3.5 h-3.5" />
@@ -430,8 +430,8 @@ export default function Navbar({ activePage, setActivePage }) {
                           }}
                           className={`w-full text-left px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-2 transition-colors ${
                             isOperationalMode
-                              ? 'hover:bg-slate-800 text-slate-300'
-                              : 'hover:bg-slate-50 text-slate-700'
+                              ? 'hover:bg-zinc-800 text-zinc-300'
+                              : 'hover:bg-concrete text-zinc-700'
                           }`}
                         >
                           <LogIn className="w-3.5 h-3.5" />
@@ -465,8 +465,8 @@ export default function Navbar({ activePage, setActivePage }) {
                   onClick={() => setActivePage('login')}
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 ${
                     isOperationalMode
-                      ? 'bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                      ? 'bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800'
+                      : 'bg-stone-100 hover:bg-stone-200 text-zinc-700'
                   }`}
                 >
                   <LogIn className="w-3.5 h-3.5" /> Masuk Mitra
@@ -488,7 +488,7 @@ export default function Navbar({ activePage, setActivePage }) {
               href="tel:081271829301"
               className={`sm:hidden p-2.5 rounded-xl transition-colors ${
                 isOperationalMode
-                  ? 'bg-slate-900 text-rose-400 border border-slate-800'
+                  ? 'bg-zinc-900 text-rose-400 border border-zinc-800'
                   : 'bg-red-50 text-red-600 border border-red-200/70'
               }`}
               aria-label="Telepon Hotline 24 Jam"
@@ -500,8 +500,8 @@ export default function Navbar({ activePage, setActivePage }) {
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               className={`p-2.5 rounded-xl transition-colors ${
                 isOperationalMode
-                  ? 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-zinc-900 text-zinc-300 hover:text-white border border-zinc-800'
+                  : 'bg-stone-100 text-zinc-700 hover:bg-stone-200'
               }`}
               aria-label="Buka Menu"
             >
@@ -514,7 +514,7 @@ export default function Navbar({ activePage, setActivePage }) {
         {mobileMenuOpen && (
           <div
             className={`md:hidden py-2.5 border-t space-y-1.5 ${
-              isOperationalMode ? 'border-slate-800' : 'border-slate-200/80'
+              isOperationalMode ? 'border-zinc-800' : 'border-zinc-300/80'
             }`}
           >
             {navItems.map((item) => {
@@ -533,11 +533,11 @@ export default function Navbar({ activePage, setActivePage }) {
                       ? item.id === 'customer'
                         ? 'bg-red-600 text-white shadow-sm'
                         : isOperationalMode
-                        ? 'bg-slate-800 text-white'
-                        : 'bg-slate-900 text-white'
+                        ? 'bg-zinc-800 text-white'
+                        : 'bg-zinc-900 text-white'
                       : isOperationalMode
-                      ? 'text-slate-300 hover:bg-slate-900'
-                      : 'text-slate-700 hover:bg-slate-100'
+                      ? 'text-zinc-300 hover:bg-zinc-900'
+                      : 'text-zinc-700 hover:bg-stone-100'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
@@ -549,8 +549,8 @@ export default function Navbar({ activePage, setActivePage }) {
                       isActive
                         ? 'text-white/80'
                         : isOperationalMode
-                        ? 'text-slate-400'
-                        : 'text-slate-500'
+                        ? 'text-zinc-400'
+                        : 'text-zinc-500'
                     }`}
                   >
                     {item.badge}
@@ -562,7 +562,7 @@ export default function Navbar({ activePage, setActivePage }) {
             {/* Mobile Auth & Switcher Options */}
             <div
               className={`pt-2 border-t flex flex-col gap-1.5 ${
-                isOperationalMode ? 'border-slate-800' : 'border-slate-200/80'
+                isOperationalMode ? 'border-zinc-800' : 'border-zinc-300/80'
               }`}
             >
               {user ? (
@@ -571,14 +571,14 @@ export default function Navbar({ activePage, setActivePage }) {
                     <div className="min-w-0">
                       <div
                         className={`font-bold truncate ${
-                          isOperationalMode ? 'text-white' : 'text-slate-900'
+                          isOperationalMode ? 'text-white' : 'text-zinc-900'
                         }`}
                       >
                         {user.full_name}
                       </div>
                       <div
-                        className={`text-[11px] font-mono ${
-                          isOperationalMode ? 'text-slate-400' : 'text-slate-500'
+                        className={`text-[11px] metric ${
+                          isOperationalMode ? 'text-zinc-400' : 'text-zinc-500'
                         }`}
                       >
                         {user.phone_number}
@@ -610,7 +610,7 @@ export default function Navbar({ activePage, setActivePage }) {
                         }}
                         className={`px-3 py-2.5 rounded-xl text-center text-xs font-semibold ${
                           isOperationalMode
-                            ? 'bg-slate-900 text-emerald-400 border border-slate-800'
+                            ? 'bg-zinc-900 text-emerald-400 border border-zinc-800'
                             : 'bg-emerald-50 text-emerald-700'
                         }`}
                       >
@@ -624,8 +624,8 @@ export default function Navbar({ activePage, setActivePage }) {
                         }}
                         className={`px-3 py-2.5 rounded-xl text-center text-xs font-semibold ${
                           isOperationalMode
-                            ? 'bg-slate-900 text-slate-200 border border-slate-800'
-                            : 'bg-slate-100 text-slate-700'
+                            ? 'bg-zinc-900 text-zinc-200 border border-zinc-800'
+                            : 'bg-stone-100 text-zinc-700'
                         }`}
                       >
                         Ganti Akun
@@ -643,8 +643,8 @@ export default function Navbar({ activePage, setActivePage }) {
                     }}
                     className={`px-3 py-2.5 rounded-xl text-center text-xs font-semibold ${
                       isOperationalMode
-                        ? 'bg-slate-900 text-slate-200 border border-slate-800'
-                        : 'bg-slate-100 text-slate-800'
+                        ? 'bg-zinc-900 text-zinc-200 border border-zinc-800'
+                        : 'bg-stone-100 text-zinc-800'
                     }`}
                   >
                     Masuk Mitra

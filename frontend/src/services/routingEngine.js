@@ -7,6 +7,9 @@ const OSRM_BASE_URL = 'https://router.project-osrm.org/route/v1/driving';
 const ROUTE_CACHE_TTL_MS = 5 * 60 * 1000; // Cache 5 menit agar hemat kuota & cepat di HP
 const routeCache = new Map();
 
+const isProPartner = (mechanic) =>
+  Boolean(mechanic?.partner_plan === 'pro' || mechanic?.is_pro === true);
+
 /**
  * Rumus Haversine dasar (km garis lurus) sebagai fallback & pra-seleksi kandidat
  */
@@ -322,5 +325,25 @@ export async function findOptimalDispatchRoute({
   );
 
   evaluatedDispatches.sort((a, b) => a.score - b.score);
+
+  // Tie-break langganan B2B: MITRA PRO hanya didahulukan bila selisih jarak
+  // antarposko sangat kecil (< 0.5 km). Adjacent swap menjaga sorting tetap
+  // deterministik/transitif dan tidak mengubah hitungan OSRM/fallback.
+  for (let i = 0; i < evaluatedDispatches.length - 1; i += 1) {
+    const current = evaluatedDispatches[i];
+    const next = evaluatedDispatches[i + 1];
+    const distanceGap = Math.abs(
+      Number(current.totalKm || 0) - Number(next.totalKm || 0)
+    );
+    if (
+      distanceGap < 0.5 &&
+      !isProPartner(current.mechanic) &&
+      isProPartner(next.mechanic)
+    ) {
+      evaluatedDispatches[i] = next;
+      evaluatedDispatches[i + 1] = current;
+    }
+  }
+
   return evaluatedDispatches[0];
 }

@@ -17,6 +17,9 @@ import {
   Phone,
 } from 'lucide-react';
 
+const isProPartner = (entity) =>
+  Boolean(entity?.partner_plan === 'pro' || entity?.is_pro === true);
+
 const DEFAULT_ZONES = [
   {
     id: 1,
@@ -317,6 +320,15 @@ export default function AdminMonitoring() {
     await loadMonitoringData(true);
   };
 
+  const handleTogglePartnerPlan = async (entity, kind) => {
+    const nextPlan = isProPartner(entity) ? 'reguler' : 'pro';
+    await mapAPI.updatePartnerPlan(entity.id, nextPlan, kind);
+    setStatusBanner(
+      `${entity.name} kini ${nextPlan === 'pro' ? 'MITRA PRO' : 'MITRA REGULER'}.`
+    );
+    await loadMonitoringData(true);
+  };
+
   const getStatusBadgeStyle = (status) => {
     switch (status) {
       case 'PENDING':
@@ -326,7 +338,7 @@ export default function AdminMonitoring() {
       case 'SELESAI':
         return 'bg-emerald-500/15 text-emerald-300';
       default:
-        return 'bg-slate-800 text-slate-400';
+        return 'bg-zinc-800 text-zinc-400';
     }
   };
 
@@ -335,7 +347,7 @@ export default function AdminMonitoring() {
       return 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25';
     }
     if (status === 'OFFLINE') {
-      return 'bg-slate-800 text-slate-400 hover:bg-slate-700';
+      return 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700';
     }
     return 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25';
   };
@@ -357,20 +369,20 @@ export default function AdminMonitoring() {
   return (
     <div className="space-y-5">
       {/* Header Monitoring GIS (Minimalist Dark Slate) */}
-      <div className="bg-slate-900 border border-slate-700/70 rounded-3xl p-5 sm:p-6 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-zinc-900 border border-zinc-700/70 rounded-xl p-5 sm:p-6 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-sky-400 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-zinc-800 flex items-center justify-center text-sky-400 shrink-0">
               <Activity className="w-5 h-5" />
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-100 tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-black text-zinc-100 tracking-tight">
               Pusat Pengawasan Spasial GIS
             </h1>
-            <span className="px-2.5 py-0.5 rounded-md bg-slate-800 text-[10px] font-bold text-slate-300 uppercase tracking-wider">
+            <span className="px-2.5 py-0.5 rounded-md bg-zinc-800 text-[10px] font-bold text-zinc-300 uppercase tracking-wider">
               4 Zona • 6 Posko • 4 Toko
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1.5 max-w-2xl">
+          <p className="text-xs sm:text-sm text-zinc-400 mt-1.5 max-w-2xl">
             Pemantauan sebaran zona geofence Pangkalpinang–Balunijuk, kesiagaan armada bengkel motor, serta pergerakan rute panggilan darurat secara real-time.
           </p>
         </div>
@@ -379,7 +391,7 @@ export default function AdminMonitoring() {
           type="button"
           onClick={() => loadMonitoringData(false)}
           disabled={loading}
-          className="px-4 py-2.5 rounded-2xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-slate-100 flex items-center gap-2 self-start md:self-auto transition-colors shrink-0"
+          className="px-4 py-2.5 rounded-lg bg-zinc-950/80 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-100 flex items-center gap-2 self-start md:self-auto transition-colors shrink-0"
         >
           <RefreshCw className={`w-4 h-4 text-sky-400 ${loading ? 'animate-spin' : ''}`} />
           <span>Sinkronkan Peta GIS</span>
@@ -388,7 +400,7 @@ export default function AdminMonitoring() {
 
       {/* Notifikasi Status */}
       {statusBanner && (
-        <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-slate-200 text-xs flex items-center justify-between">
+        <div className="p-3.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-200 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{statusBanner}</span>
@@ -396,7 +408,7 @@ export default function AdminMonitoring() {
           <button
             type="button"
             onClick={() => setStatusBanner('')}
-            className="text-slate-400 hover:text-white font-bold px-1.5"
+            className="text-zinc-400 hover:text-white font-bold px-1.5"
           >
             ×
           </button>
@@ -405,14 +417,14 @@ export default function AdminMonitoring() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-slate-900 border border-slate-700/70 rounded-2xl p-4">
-          <div className="flex items-center justify-between text-slate-400 text-xs">
+        <div className="bg-zinc-900 border border-zinc-700/70 rounded-lg p-4">
+          <div className="flex items-center justify-between text-zinc-400 text-xs">
             <span>Armada Montir Siaga</span>
             <Wrench className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-2xl font-black text-slate-100 mt-1.5">
+          <div className="text-2xl font-black text-zinc-100 mt-1.5">
             {metrics.siagaCount}{' '}
-            <span className="text-sm font-semibold text-slate-500">
+            <span className="text-sm font-semibold text-zinc-500">
               / {metrics.totalMechanics} Pos
             </span>
           </div>
@@ -421,52 +433,52 @@ export default function AdminMonitoring() {
           </div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-700/70 rounded-2xl p-4">
-          <div className="flex items-center justify-between text-slate-400 text-xs">
+        <div className="bg-zinc-900 border border-zinc-700/70 rounded-lg p-4">
+          <div className="flex items-center justify-between text-zinc-400 text-xs">
             <span>Panggilan Aktif</span>
             <AlertTriangle
               className={`w-4 h-4 ${
-                metrics.activeCount > 0 ? 'text-amber-400' : 'text-slate-500'
+                metrics.activeCount > 0 ? 'text-amber-400' : 'text-zinc-500'
               }`}
             />
           </div>
           <div
             className={`text-2xl font-black mt-1.5 ${
-              metrics.activeCount > 0 ? 'text-amber-300' : 'text-slate-100'
+              metrics.activeCount > 0 ? 'text-amber-300' : 'text-zinc-100'
             }`}
           >
             {metrics.activeCount}
           </div>
-          <div className="text-[11px] text-slate-400 mt-1">
+          <div className="text-[11px] text-zinc-400 mt-1">
             Status PENDING &amp; PROSES
           </div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-700/70 rounded-2xl p-4">
-          <div className="flex items-center justify-between text-slate-400 text-xs">
+        <div className="bg-zinc-900 border border-zinc-700/70 rounded-lg p-4">
+          <div className="flex items-center justify-between text-zinc-400 text-xs">
             <span>Penanganan Selesai</span>
             <Shield className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-2xl font-black text-slate-100 mt-1.5">
+          <div className="text-2xl font-black text-zinc-100 mt-1.5">
             {metrics.completedCount}{' '}
-            <span className="text-sm font-semibold text-slate-500">
+            <span className="text-sm font-semibold text-zinc-500">
               / {metrics.totalOrders}
             </span>
           </div>
-          <div className="text-[11px] text-slate-400 mt-1">
+          <div className="text-[11px] text-zinc-400 mt-1">
             Total riwayat tercatat
           </div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-700/70 rounded-2xl p-4">
-          <div className="flex items-center justify-between text-slate-400 text-xs">
+        <div className="bg-zinc-900 border border-zinc-700/70 rounded-lg p-4">
+          <div className="flex items-center justify-between text-zinc-400 text-xs">
             <span>Akumulasi Jasa Selesai</span>
             <TrendingUp className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-emerald-300 mt-1.5 truncate">
             Rp {metrics.totalRevenue.toLocaleString('id-ID')}
           </div>
-          <div className="text-[11px] text-slate-400 mt-1">
+          <div className="text-[11px] text-zinc-400 mt-1">
             Di luar nota part toko
           </div>
         </div>
@@ -477,27 +489,27 @@ export default function AdminMonitoring() {
         {/* Left: Live Dark Geospatial Map (7 Cols) */}
         <div className="lg:col-span-7 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
-            <div className="flex items-center gap-2 font-bold text-slate-200">
+            <div className="flex items-center gap-2 font-bold text-zinc-200">
               <MapPin className="w-4 h-4 text-sky-400" />
               <span>Peta Sebaran Zona Geofence, Posko &amp; Rute Aktif</span>
             </div>
             {monitoredOrder ? (
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[11px] text-amber-300 font-bold">
+                <span className="metric text-[11px] text-amber-300 font-bold">
                   Sorotan: Order #{monitoredOrder.order_id}
                 </span>
                 {focusedOrderId !== null && (
                   <button
                     type="button"
                     onClick={() => setFocusedOrderId(null)}
-                    className="text-[11px] text-slate-400 hover:text-white underline"
+                    className="text-[11px] text-zinc-400 hover:text-white underline"
                   >
                     Reset
                   </button>
                 )}
               </div>
             ) : (
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-zinc-400">
                 Menampilkan seluruh wilayah operasi
               </span>
             )}
@@ -524,13 +536,13 @@ export default function AdminMonitoring() {
           />
 
           {monitoredOrder && (
-            <div className="bg-slate-900 border border-slate-700/70 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="bg-zinc-900 border border-zinc-700/70 rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <div className="space-y-0.5 min-w-0">
-                <div className="text-sm font-bold text-slate-50 truncate">
-                  #{monitoredOrder.order_id} • {monitoredOrder.customer_name} (
-                  {monitoredOrder.issue_type})
+                <div className="text-sm font-bold text-zinc-50 truncate">
+                  <span className="metric">#{monitoredOrder.order_id}</span> •{' '}
+                  {monitoredOrder.customer_name} ({monitoredOrder.issue_type})
                 </div>
-                <div className="text-[11px] text-slate-400 truncate">
+                <div className="text-[11px] text-zinc-400 truncate">
                   {monitoredOrder.mechanic_name}
                   {monitoredOrder.store_name ? ` → Singgah ${monitoredOrder.store_name}` : ''}
                   {monitoredOrder.total_km
@@ -538,13 +550,20 @@ export default function AdminMonitoring() {
                     : ''}
                 </div>
               </div>
-              <span
-                className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase self-start sm:self-center shrink-0 ${getStatusBadgeStyle(
-                  monitoredOrder.order_status
-                )}`}
-              >
-                {monitoredOrder.order_status}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-center">
+                {monitoredOrder.pass_active && (
+                  <span className="metric rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[10px] font-extrabold uppercase text-emerald-300">
+                    Pass · Hemat Rp {Number(monitoredOrder.pass_savings || 0).toLocaleString('id-ID')}
+                  </span>
+                )}
+                <span
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase shrink-0 ${getStatusBadgeStyle(
+                    monitoredOrder.order_status
+                  )}`}
+                >
+                  {monitoredOrder.order_status}
+                </span>
+              </div>
             </div>
           )}
 
@@ -555,12 +574,12 @@ export default function AdminMonitoring() {
               return (
                 <div
                   key={z.id}
-                  className="bg-slate-900 border border-slate-700/70 rounded-2xl px-3.5 py-3 flex items-start gap-2.5 text-xs"
+                  className="bg-zinc-900 border border-zinc-700/70 rounded-lg px-3.5 py-3 flex items-start gap-2.5 text-xs"
                 >
                   <span className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${accent.dot}`} />
                   <div className="min-w-0">
                     <div className={`font-bold truncate ${accent.text}`}>{z.name}</div>
-                    <div className="text-[11px] text-slate-400 mt-0.5 font-mono">
+                    <div className="text-[11px] text-zinc-400 mt-0.5 metric">
                       Dasar Rp {Number(z.base_rate).toLocaleString('id-ID')} • Rp{' '}
                       {Number(z.rate_per_km).toLocaleString('id-ID')}/km
                     </div>
@@ -574,13 +593,13 @@ export default function AdminMonitoring() {
         {/* Right: Armada Posko & Toko Rekanan (5 Cols) */}
         <div className="lg:col-span-5 space-y-4">
           {/* Daftar 6 Posko Bengkel Motor */}
-          <div className="bg-slate-900 border border-slate-700/70 rounded-3xl p-5 shadow-lg space-y-3.5">
+          <div className="bg-zinc-900 border border-zinc-700/70 rounded-xl p-5 shadow-lg space-y-3.5">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
+              <div className="flex items-center gap-2 text-sm font-bold text-zinc-100">
                 <Wrench className="w-4 h-4 text-emerald-400" />
                 <span>Status Armada Bengkel ({mechanics.length})</span>
               </div>
-              <span className="text-[10px] text-slate-400">Ketuk status untuk ubah</span>
+              <span className="text-[10px] text-zinc-400">Ketuk status untuk ubah</span>
             </div>
 
             <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
@@ -589,31 +608,52 @@ export default function AdminMonitoring() {
                 return (
                   <div
                     key={m.id}
-                    className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800/70 flex items-center justify-between gap-2.5"
+                    className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800/70 flex items-center justify-between gap-2.5"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-100 truncate">
-                        {m.name}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-bold text-zinc-100 truncate">
+                          {m.name}
+                        </span>
+                        {isProPartner(m) && (
+                          <span className="metric rounded border border-amber-500/60 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-extrabold tracking-wide text-amber-300">
+                            MITRA PRO
+                          </span>
+                        )}
                       </div>
                       <div className={`text-[10px] truncate mt-0.5 font-medium ${zoneAccent.text}`}>
                         {m.zone || 'Wilayah Bangka'}
                       </div>
-                      <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1 mt-0.5">
+                      <div className="text-[10px] text-zinc-400 metric flex items-center gap-1 mt-0.5">
                         <Phone className="w-2.5 h-2.5 text-emerald-400" />
                         <span>{m.phone}</span>
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleToggleMechanicStatus(m)}
-                      className={`px-3 py-1.5 rounded-xl text-[10px] font-extrabold uppercase shrink-0 transition-colors ${getMechStatusBadge(
-                        m.status
-                      )}`}
-                      title="Klik untuk mengganti status posko"
-                    >
-                      {m.status || 'SIAGA'}
-                    </button>
+                    <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row">
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePartnerPlan(m, 'mechanic')}
+                        className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold uppercase transition-colors ${
+                          isProPartner(m)
+                            ? 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                            : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                        }`}
+                        title="Toggle paket MITRA PRO / REGULER (demo)"
+                      >
+                        {isProPartner(m) ? 'PRO' : 'REGULER'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleMechanicStatus(m)}
+                        className={`px-3 py-1.5 rounded-xl text-[10px] font-extrabold uppercase transition-colors ${getMechStatusBadge(
+                          m.status
+                        )}`}
+                        title="Klik untuk mengganti status posko"
+                      >
+                        {m.status || 'SIAGA'}
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -621,13 +661,13 @@ export default function AdminMonitoring() {
           </div>
 
           {/* Daftar 4 Toko Sparepart Motor */}
-          <div className="bg-slate-900 border border-slate-700/70 rounded-3xl p-5 shadow-lg space-y-3.5">
+          <div className="bg-zinc-900 border border-zinc-700/70 rounded-xl p-5 shadow-lg space-y-3.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
+              <div className="flex items-center gap-2 text-sm font-bold text-zinc-100">
                 <Store className="w-4 h-4 text-sky-400" />
                 <span>Toko Sparepart Rekanan ({stores.length})</span>
               </div>
-              <span className="text-[10px] text-slate-400">
+              <span className="text-[10px] text-zinc-400">
                 Buka {stores.filter((st) => st.is_open !== false).length}/{stores.length}
               </span>
             </div>
@@ -636,26 +676,47 @@ export default function AdminMonitoring() {
               {stores.map((st) => {
                 const isOpen = st.is_open !== false;
                 return (
-                  <div key={st.id} className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800/70 flex items-center justify-between gap-2.5 text-xs">
+                  <div key={st.id} className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800/70 flex items-center justify-between gap-2.5 text-xs">
                     <div className="min-w-0">
-                      <div className="font-bold text-slate-100 truncate">{st.name}</div>
-                      <div className="text-[11px] text-slate-400 mt-0.5 truncate">{st.address}</div>
-                      <div className="text-[10px] text-slate-500 mt-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-zinc-100 truncate">{st.name}</span>
+                        {isProPartner(st) && (
+                          <span className="metric rounded border border-amber-500/60 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-extrabold tracking-wide text-amber-300">
+                            MITRA PRO
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-zinc-400 mt-0.5 truncate">{st.address}</div>
+                      <div className="metric text-[10px] text-zinc-500 mt-0.5">
                         {st.jam_operasional || '08:00 - 20:00 WIB'}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleStoreStatus(st)}
-                      className={`px-3 py-1.5 rounded-xl text-[10px] font-extrabold uppercase shrink-0 transition-colors ${
-                        isOpen
-                          ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                          : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
-                      }`}
-                      title="Klik untuk membuka / menutup toko"
-                    >
-                      {isOpen ? 'Buka' : 'Tutup'}
-                    </button>
+                    <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row">
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePartnerPlan(st, 'store')}
+                        className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold uppercase transition-colors ${
+                          isProPartner(st)
+                            ? 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                            : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                        }`}
+                        title="Toggle paket MITRA PRO / REGULER (demo)"
+                      >
+                        {isProPartner(st) ? 'PRO' : 'REGULER'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStoreStatus(st)}
+                        className={`px-3 py-1.5 rounded-xl text-[10px] font-extrabold uppercase transition-colors ${
+                          isOpen
+                            ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                            : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
+                        }`}
+                        title="Klik untuk membuka / menutup toko"
+                      >
+                        {isOpen ? 'Buka' : 'Tutup'}
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -665,14 +726,14 @@ export default function AdminMonitoring() {
       </div>
 
       {/* Log Operasional Panggilan Darurat */}
-      <div className="bg-slate-900 border border-slate-700/70 rounded-3xl p-5 shadow-lg space-y-4">
+      <div className="bg-zinc-900 border border-zinc-700/70 rounded-xl p-5 shadow-lg space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
+          <div className="flex items-center gap-2 text-sm font-bold text-zinc-100">
             <Route className="w-4 h-4 text-amber-400" />
             <span>Log Panggilan &amp; Rute Disposisi</span>
           </div>
 
-          <div className="flex items-center gap-1 bg-slate-950/80 p-1 rounded-xl text-xs self-start sm:self-auto">
+          <div className="flex items-center gap-1 bg-zinc-950/80 p-1 rounded-xl text-xs self-start sm:self-auto">
             {[
               { id: 'ALL', label: `Semua (${orders.length})` },
               { id: 'ACTIVE', label: `Aktif (${metrics.activeCount})` },
@@ -684,8 +745,8 @@ export default function AdminMonitoring() {
                 onClick={() => setStatusFilter(tab.id)}
                 className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
                   statusFilter === tab.id
-                    ? 'bg-slate-800 text-white'
-                    : 'text-slate-400 hover:text-slate-100'
+                    ? 'bg-zinc-800 text-white'
+                    : 'text-zinc-400 hover:text-zinc-100'
                 }`}
               >
                 {tab.label}
@@ -703,15 +764,15 @@ export default function AdminMonitoring() {
                 <div
                   key={ord.order_id}
                   onClick={() => setFocusedOrderId(ord.order_id)}
-                  className={`p-4 rounded-2xl cursor-pointer transition-colors space-y-2.5 ${
+                  className={`p-4 rounded-lg cursor-pointer transition-colors space-y-2.5 ${
                     isFocused
-                      ? 'bg-slate-950 ring-1 ring-sky-500/60'
-                      : 'bg-slate-950/80 border border-slate-800/70 hover:bg-slate-900/80'
+                      ? 'bg-zinc-950 ring-1 ring-sky-500/60'
+                      : 'bg-zinc-950/80 border border-zinc-800/70 hover:bg-zinc-900/80'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="text-sm font-extrabold text-slate-50">
+                      <div className="text-sm font-extrabold text-zinc-50">
                         #{ord.order_id} • {ord.customer_name}
                       </div>
                       <div className="text-xs text-amber-300 font-bold mt-0.5">
@@ -728,7 +789,7 @@ export default function AdminMonitoring() {
                         {ord.order_status}
                       </span>
                       <span
-                        className="p-1.5 rounded-lg bg-slate-800/80 text-slate-300"
+                        className="p-1.5 rounded-lg bg-zinc-800/80 text-zinc-300"
                         title="Lihat rute di peta"
                       >
                         <Eye className="w-3.5 h-3.5" />
@@ -736,7 +797,7 @@ export default function AdminMonitoring() {
                     </div>
                   </div>
 
-                  <div className="text-[11px] text-slate-400 space-y-0.5">
+                  <div className="text-[11px] text-zinc-400 space-y-0.5">
                     <div>Montir: {ord.mechanic_name}</div>
                     <div>
                       Rute:{' '}
@@ -748,8 +809,8 @@ export default function AdminMonitoring() {
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-800/70 flex items-center justify-between text-xs">
-                    <span className="text-slate-400 flex items-center gap-1 text-[11px]">
+                  <div className="pt-2 border-t border-zinc-800/70 flex items-center justify-between text-xs">
+                    <span className="text-zinc-400 flex items-center gap-1 text-[11px]">
                       <Clock className="w-3 h-3" />
                       {ord.created_at
                         ? new Date(ord.created_at).toLocaleTimeString('id-ID', {
@@ -767,7 +828,7 @@ export default function AdminMonitoring() {
             })}
           </div>
         ) : (
-          <div className="py-8 text-center text-xs text-slate-500">
+          <div className="py-8 text-center text-xs text-zinc-500">
             Belum ada data panggilan darurat pada filter ini.
           </div>
         )}

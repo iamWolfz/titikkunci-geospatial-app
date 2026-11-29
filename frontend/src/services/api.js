@@ -48,6 +48,7 @@ const DEFAULT_MECHANICS = [
     zone: 'Zona 1 - Kampus UBB & Balunijuk',
     phone: '0812-7182-9301',
     status: 'SIAGA',
+    partner_plan: 'reguler',
     lat: -2.064500,
     lng: 106.074100,
   },
@@ -57,6 +58,7 @@ const DEFAULT_MECHANICS = [
     zone: 'Zona 2 - Koridor Utara (Selindung - Gabek)',
     phone: '0813-6890-4412',
     status: 'SIAGA',
+    partner_plan: 'pro',
     lat: -2.097500,
     lng: 106.108200,
   },
@@ -93,6 +95,7 @@ const DEFAULT_MECHANICS = [
     zone: 'Zona 4 - Koridor Timur & Selatan (Semabung - Bukit Intan - Air Itam)',
     phone: '0813-7319-4508',
     status: 'SIAGA',
+    partner_plan: 'pro',
     lat: -2.141500,
     lng: 106.134500,
   },
@@ -107,6 +110,7 @@ const DEFAULT_STORES = [
     lng: 106.073000,
     is_open: true,
     jam_operasional: '08:00 - 20:00 WIB',
+    partner_plan: 'reguler',
   },
   {
     id: 2,
@@ -116,6 +120,7 @@ const DEFAULT_STORES = [
     lng: 106.107800,
     is_open: true,
     jam_operasional: '08:00 - 20:00 WIB',
+    partner_plan: 'reguler',
   },
   {
     id: 3,
@@ -125,6 +130,7 @@ const DEFAULT_STORES = [
     lng: 106.113500,
     is_open: true,
     jam_operasional: '08:00 - 20:00 WIB',
+    partner_plan: 'pro',
   },
   {
     id: 4,
@@ -134,6 +140,7 @@ const DEFAULT_STORES = [
     lng: 106.128000,
     is_open: true,
     jam_operasional: '08:00 - 20:00 WIB',
+    partner_plan: 'reguler',
   },
 ];
 
@@ -154,6 +161,20 @@ const LOCAL_ISSUE_FEES = {
   'Mesin Mogok / Busi': 40000,
   'Mogok Parah (Jasa Stut)': 50000,
 };
+
+function zoneRateForOrder(order) {
+  return (
+    LOCAL_ZONE_RATES.find((z) => String(order?.zone_name || '').includes(z.key)) ||
+    LOCAL_ZONE_RATES[LOCAL_ZONE_RATES.length - 1]
+  );
+}
+
+// Backend belum menyimpan flag pass; saat waypoint diubah, hitung ulang tarif
+// dengan tetap mempertahankan diskon tarif dasar TitikKunci Pass.
+function applyPassToCost(totalCost, order) {
+  if (!order?.pass_active) return Number(totalCost);
+  return Math.max(0, Number(totalCost) - zoneRateForOrder(order).base_rate);
+}
 
 function emitLocalSyncSignal(changedKey) {
   if (typeof window === 'undefined') return;
@@ -248,6 +269,8 @@ function mergeEntitiesWithDefaults(
       address: defItem.address || existing.address,
       lat: Number(defItem.lat),
       lng: Number(defItem.lng),
+      // Paket mitra (demo) selalu dipertahankan dari shared storage
+      partner_plan: existing.partner_plan || defItem.partner_plan || 'reguler',
       ...(preserveStatus && existing.status ? { status: existing.status } : {}),
       ...(preserveStoreFields
         ? {
@@ -406,6 +429,13 @@ function enrichOrderRecord(rawOrder) {
     traffic_label: rawOrder.traffic_label || null,
     is_road_snapped: Boolean(rawOrder.is_road_snapped),
     zone_name: rawOrder.zone_name || null,
+    // TitikKunci Pass ikut dibawa di snapshot order agar langsung tampil di panel mitra/admin.
+    pass_active: Boolean(rawOrder.pass_active),
+    pass_savings: Number(rawOrder.pass_savings || 0),
+    base_rate_applied:
+      rawOrder.base_rate_applied !== undefined && rawOrder.base_rate_applied !== null
+        ? Number(rawOrder.base_rate_applied)
+        : null,
     route_revision: Number(rawOrder.route_revision || 0),
     waypoint_source: rawOrder.waypoint_source || 'customer',
     waypoint_label: rawOrder.waypoint_label || null,
@@ -465,7 +495,14 @@ export const mapAPI = {
                   const localMatch = localMechs.find(
                     (lm) => Number(lm.id) === Number(bm.id)
                   );
-                  return localMatch ? { ...bm, status: localMatch.status } : bm;
+                  return localMatch
+                    ? {
+                        ...bm,
+                        status: localMatch.status,
+                        partner_plan:
+                          localMatch.partner_plan || bm.partner_plan || 'reguler',
+                      }
+                    : bm;
                 }),
                 DEFAULT_MECHANICS,
                 true
@@ -492,6 +529,8 @@ export const mapAPI = {
               localMatch?.jam_operasional ||
               meta?.jam_operasional ||
               '08:00 - 20:00 WIB',
+            partner_plan:
+              localMatch?.partner_plan || bs.partner_plan || meta?.partner_plan || 'reguler',
           };
         });
         const mergedStores =
@@ -577,6 +616,46 @@ export const mapAPI = {
       },
     };
   },
+
+  /**
+   * Paket kemitraan B2B (demo-first). Tidak mengubah backend/schema MySQL.
+   * Status PRO disimpan di shared storage dan langsung disiarkan ke panel lain.
+   */
+  updatePartnerPlan: async (id, plan, kind = 'mechanic') => {
+    const targetId = Number(id);
+    const nextPlan = plan === 'pro' ? 'pro' : 'reguler';
+    const isStore = kind === 'store';
+    const list = isStore ? readLocalStores() : readLocalMechanics();
+    const target = list.find((item) => Number(item.id) === targetId);
+    if (!target) {
+      return { data: { success: false, message: 'Mitra tidak ditemukan.' } };
+    }
+
+    const updatedList = list.map((item) =>
+      Number(item.id) === targetId ? { ...item, partner_plan: nextPlan } : item
+    );
+    if (isStore) writeLocalStores(updatedList);
+    else writeLocalMechanics(updatedList);
+
+    // Best-effort: backend lama tidak memiliki endpoint ini, jadi ditelan saja.
+    try {
+      await api.patch(
+        `/${isStore ? 'stores' : 'mechanics'}/${targetId}/partner-plan`,
+        { partner_plan: nextPlan }
+      );
+    } catch (err) {
+      // Paket tetap aktif sebagai simulasi lokal.
+    }
+
+    return {
+      data: {
+        success: true,
+        id: targetId,
+        kind: isStore ? 'store' : 'mechanic',
+        partner_plan: nextPlan,
+      },
+    };
+  },
 };
 
 // ============================================================================
@@ -628,6 +707,14 @@ export const orderAPI = {
         activeUser?.phone_number ||
         '',
       order_status: backendOrder?.order_status || 'PENDING',
+      pass_active: Boolean(
+        orderData.pass_active ?? backendOrder?.pass_active ?? false
+      ),
+      pass_savings: Number(
+        orderData.pass_savings ?? backendOrder?.pass_savings ?? 0
+      ),
+      base_rate_applied:
+        orderData.base_rate_applied ?? backendOrder?.base_rate_applied ?? null,
       route_line: preservedRouteLine,
       route_legs: preservedRouteLegs,
       created_at: new Date().toISOString(),
@@ -702,6 +789,12 @@ export const orderAPI = {
               'customer',
             traffic_label: bo.traffic_label || existingLocal?.traffic_label,
             is_road_snapped: bo.is_road_snapped || existingLocal?.is_road_snapped,
+            pass_active: bo.pass_active ?? existingLocal?.pass_active ?? false,
+            pass_savings: Number(
+              bo.pass_savings ?? existingLocal?.pass_savings ?? 0
+            ),
+            base_rate_applied:
+              bo.base_rate_applied ?? existingLocal?.base_rate_applied ?? null,
             updated_at: bo.updated_at || existingLocal?.updated_at,
           });
         });
@@ -715,7 +808,7 @@ export const orderAPI = {
         const merged = [...localOnly, ...enrichedBackend].sort(
           (a, b) => new Date(b.created_at) - new Date(a.created_at)
         );
-        localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(merged));
+        writeLocalOrders(merged);
         return {
           data: {
             success: true,
@@ -858,7 +951,7 @@ export const orderAPI = {
         routeSnapshot.eta_minutes = backendOrder.eta_minutes;
       }
       if (backendOrder.total_cost !== undefined) {
-        routeSnapshot.total_cost = backendOrder.total_cost;
+        routeSnapshot.total_cost = applyPassToCost(backendOrder.total_cost, target);
       }
       if (backendOrder.zone_name) routeSnapshot.zone_name = backendOrder.zone_name;
       if (backendOrder.traffic_label) {
@@ -896,8 +989,10 @@ export const orderAPI = {
           route_legs: optimal.routeLegs,
           total_km: optimal.totalKm,
           eta_minutes: optimal.etaMinutes,
-          total_cost:
+          total_cost: applyPassToCost(
             zone.base_rate + distanceCost + (LOCAL_ISSUE_FEES[target.issue_type] || 0),
+            target
+          ),
           traffic_label: optimal.trafficLabel,
           is_road_snapped: optimal.isRoadSnapped,
         };
@@ -907,8 +1002,15 @@ export const orderAPI = {
     }
 
     // Saat backend merespons, revisinya yang dipakai agar snapshot lokal tidak
-    // terus menganggap dirinya lebih baru dari data server.
-    const nextRevision = backendOrder
+    // terus menganggap dirinya lebih baru dari data server. Pengecualian: order
+    // dengan TitikKunci Pass perlu revisi lokal lebih baru agar diskon tetap menang.
+    const passActive = Boolean(target?.pass_active);
+    const nextRevision = passActive
+      ? Math.max(
+          Number(backendOrder?.route_revision || 0),
+          Number(target?.route_revision || 0)
+        ) + 1
+      : backendOrder
       ? Number(backendOrder.route_revision || 0)
       : Math.max(Number(target?.route_revision || 0) + 1, 1);
 
@@ -921,7 +1023,7 @@ export const orderAPI = {
         store_name: cleanStoreId ? payload.store_name || null : null,
         store_address: cleanStoreId ? payload.store_address || null : null,
         route_revision: nextRevision,
-        waypoint_source: backendOrder ? 'mechanic' : 'local',
+        waypoint_source: passActive ? 'local' : backendOrder ? 'mechanic' : 'local',
         updated_at: new Date().toISOString(),
       });
     });
