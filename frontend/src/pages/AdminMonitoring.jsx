@@ -254,6 +254,15 @@ export default function AdminMonitoring() {
     return unsubscribe;
   }, [loadMonitoringData]);
 
+  useEffect(() => {
+    if (
+      focusedOrderId !== null &&
+      !orders.some((o) => Number(o.order_id) === Number(focusedOrderId))
+    ) {
+      setFocusedOrderId(null);
+    }
+  }, [focusedOrderId, orders]);
+
   // Statistik KPI Real-time
   const metrics = useMemo(() => {
     const activeList = orders.filter(
@@ -308,25 +317,37 @@ export default function AdminMonitoring() {
     const currentIdx = orderCycle.indexOf(mech.status || 'SIAGA');
     const nextStatus = orderCycle[(currentIdx + 1) % orderCycle.length];
 
-    await mapAPI.updateMechanicStatus(mech.id, nextStatus);
-    setStatusBanner(`Status ${mech.name} diubah menjadi ${nextStatus}.`);
-    await loadMonitoringData(true);
+    try {
+      await mapAPI.updateMechanicStatus(mech.id, nextStatus);
+      setStatusBanner(`Status ${mech.name} diubah menjadi ${nextStatus}.`);
+      await loadMonitoringData(true);
+    } catch (err) {
+      setStatusBanner('Gagal mengubah status posko. Coba lagi.');
+    }
   };
 
   const handleToggleStoreStatus = async (st) => {
     const nextIsOpen = st.is_open === false;
-    await mapAPI.updateStoreStatus(st.id, nextIsOpen);
-    setStatusBanner(`Toko ${st.name} kini ${nextIsOpen ? 'BUKA' : 'TUTUP'}.`);
-    await loadMonitoringData(true);
+    try {
+      await mapAPI.updateStoreStatus(st.id, nextIsOpen);
+      setStatusBanner(`Toko ${st.name} kini ${nextIsOpen ? 'BUKA' : 'TUTUP'}.`);
+      await loadMonitoringData(true);
+    } catch (err) {
+      setStatusBanner('Gagal mengubah status toko. Coba lagi.');
+    }
   };
 
   const handleTogglePartnerPlan = async (entity, kind) => {
     const nextPlan = isProPartner(entity) ? 'reguler' : 'pro';
-    await mapAPI.updatePartnerPlan(entity.id, nextPlan, kind);
-    setStatusBanner(
-      `${entity.name} kini ${nextPlan === 'pro' ? 'MITRA PRO' : 'MITRA REGULER'}.`
-    );
-    await loadMonitoringData(true);
+    try {
+      await mapAPI.updatePartnerPlan(entity.id, nextPlan, kind);
+      setStatusBanner(
+        `${entity.name} kini ${nextPlan === 'pro' ? 'MITRA PRO' : 'MITRA REGULER'}.`
+      );
+      await loadMonitoringData(true);
+    } catch (err) {
+      setStatusBanner('Gagal mengubah paket mitra. Coba lagi.');
+    }
   };
 
   const getStatusBadgeStyle = (status) => {

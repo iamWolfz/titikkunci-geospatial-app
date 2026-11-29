@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { Wrench, ArrowRight, Phone, CheckCircle, AlertCircle, UserCheck } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo.jsx';
@@ -47,6 +47,7 @@ export default function Login({ setActivePage }) {
   const [role, setRole] = useState('mechanic');
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const redirectTimerRef = useRef(null);
 
   const handleRoleTabChange = (selectedRole) => {
     setRole(selectedRole);
@@ -71,7 +72,8 @@ export default function Login({ setActivePage }) {
     const res = await login(phoneNumber, role);
     if (res.success) {
       setSuccessMessage(`Berhasil masuk sebagai ${res.user?.full_name || 'Pengguna'}! Mengalihkan...`);
-      setTimeout(() => {
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+      redirectTimerRef.current = setTimeout(() => {
         if (role === 'mechanic') {
           setActivePage('mechanic');
         } else if (role === 'admin') {
@@ -90,6 +92,12 @@ export default function Login({ setActivePage }) {
     setRole(selectedRole);
     setErrorMessage('');
   };
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+    };
+  }, []);
 
   return (
     <div className="max-w-md mx-auto py-4 sm:py-8">

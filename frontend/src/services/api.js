@@ -267,8 +267,12 @@ function mergeEntitiesWithDefaults(
       name: defItem.name,
       zone: defItem.zone || existing.zone,
       address: defItem.address || existing.address,
-      lat: Number(defItem.lat),
-      lng: Number(defItem.lng),
+      lat: Number.isFinite(Number(existing.lat))
+        ? Number(existing.lat)
+        : Number(defItem.lat),
+      lng: Number.isFinite(Number(existing.lng))
+        ? Number(existing.lng)
+        : Number(defItem.lng),
       // Paket mitra (demo) selalu dipertahankan dari shared storage
       partner_plan: existing.partner_plan || defItem.partner_plan || 'reguler',
       ...(preserveStatus && existing.status ? { status: existing.status } : {}),
@@ -978,24 +982,26 @@ export const orderAPI = {
           },
           selectedStore: store,
         });
-        const zone =
-          LOCAL_ZONE_RATES.find((z) =>
-            String(target.zone_name || '').includes(z.key)
-          ) || LOCAL_ZONE_RATES[LOCAL_ZONE_RATES.length - 1];
-        const distanceCost = Math.round(Number(optimal.totalKm) * zone.rate_per_km);
+        if (optimal) {
+          const zone =
+            LOCAL_ZONE_RATES.find((z) =>
+              String(target.zone_name || '').includes(z.key)
+            ) || LOCAL_ZONE_RATES[LOCAL_ZONE_RATES.length - 1];
+          const distanceCost = Math.round(Number(optimal.totalKm) * zone.rate_per_km);
 
-        routeSnapshot = {
-          route_line: optimal.routeLine,
-          route_legs: optimal.routeLegs,
-          total_km: optimal.totalKm,
-          eta_minutes: optimal.etaMinutes,
-          total_cost: applyPassToCost(
-            zone.base_rate + distanceCost + (LOCAL_ISSUE_FEES[target.issue_type] || 0),
-            target
-          ),
-          traffic_label: optimal.trafficLabel,
-          is_road_snapped: optimal.isRoadSnapped,
-        };
+          routeSnapshot = {
+            route_line: optimal.routeLine,
+            route_legs: optimal.routeLegs,
+            total_km: optimal.totalKm,
+            eta_minutes: optimal.etaMinutes,
+            total_cost: applyPassToCost(
+              zone.base_rate + distanceCost + (LOCAL_ISSUE_FEES[target.issue_type] || 0),
+              target
+            ),
+            traffic_label: optimal.trafficLabel,
+            is_road_snapped: optimal.isRoadSnapped,
+          };
+        }
       } catch (err) {
         // Pertahankan rute lama bila OSRM dan fallback lokal sama-sama gagal
       }

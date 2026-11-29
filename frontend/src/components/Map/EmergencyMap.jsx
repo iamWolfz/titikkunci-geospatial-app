@@ -279,6 +279,7 @@ export default function EmergencyMap({
   const storesLayerRef = useRef(null);
   const zonesLayerRef = useRef(null);
   const lastFittedOrderIdRef = useRef(null);
+  const gpsTimerRef = useRef(null);
 
   const isDraggableRef = useRef(isDraggable);
   const onIncidentPointChangeRef = useRef(onIncidentPointChange);
@@ -392,6 +393,7 @@ export default function EmergencyMap({
 
     return () => {
       if (resizeObserver) resizeObserver.disconnect();
+      if (gpsTimerRef.current) clearTimeout(gpsTimerRef.current);
       map.remove();
       mapInstanceRef.current = null;
     };
@@ -853,7 +855,8 @@ export default function EmergencyMap({
   const handleUseCurrentGps = () => {
     if (!navigator.geolocation) {
       setGpsFeedback('Browser tidak mendukung GPS otomatis.');
-      setTimeout(() => setGpsFeedback(''), 3000);
+      if (gpsTimerRef.current) clearTimeout(gpsTimerRef.current);
+      gpsTimerRef.current = setTimeout(() => setGpsFeedback(''), 3000);
       return;
     }
 
@@ -873,12 +876,14 @@ export default function EmergencyMap({
           onIncidentPointChangeRef.current({ lat, lng });
         }
         setGpsFeedback('Titik mogok dikunci ke GPS HP Anda.');
-        setTimeout(() => setGpsFeedback(''), 2800);
+        if (gpsTimerRef.current) clearTimeout(gpsTimerRef.current);
+        gpsTimerRef.current = setTimeout(() => setGpsFeedback(''), 2800);
       },
       () => {
         setLocatingGps(false);
         setGpsFeedback('Izin lokasi HP nonaktif. Cukup tap langsung titik jalan di peta.');
-        setTimeout(() => setGpsFeedback(''), 3500);
+        if (gpsTimerRef.current) clearTimeout(gpsTimerRef.current);
+        gpsTimerRef.current = setTimeout(() => setGpsFeedback(''), 3500);
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
@@ -897,14 +902,14 @@ export default function EmergencyMap({
 
   return (
     <div
-      className={`relative w-full rounded-lg overflow-hidden transition-colors ${
+      className={`relative w-full rounded-lg overflow-hidden transition-colors flex flex-col ${
         isDark
           ? 'shadow-xl border border-zinc-800/90 bg-zinc-950'
           : 'shadow-md border border-zinc-300/90 bg-stone-100'
       }`}
-      style={{ height }}
+      style={{ height, minHeight: '260px' }}
     >
-      <div ref={mapContainerRef} className="w-full h-full z-0" />
+      <div ref={mapContainerRef} className="w-full flex-1 min-h-[260px] z-0" />
 
       {/* Top Bar: Pintasan Lokasi Cepat & Status Kunci (Scrollbar Tersembunyi & Ringkas di HP) */}
       <div className="absolute top-3 left-3 right-14 z-[800] flex flex-wrap items-center gap-1.5 pointer-events-none">
@@ -1209,79 +1214,80 @@ export default function EmergencyMap({
         </div>
       )}
 
-      {/* Bottom Thumb-Friendly Bar (Terangkat di bottom-7 agar bersih di atas teks atribusi Leaflet) */}
-      <div className="absolute bottom-7 left-2.5 right-2.5 z-[800] flex flex-col sm:flex-row sm:items-center justify-between gap-2 pointer-events-none">
-        {isDraggable ? (
-          <button
-            type="button"
-            onClick={handleUseCurrentGps}
-            disabled={locatingGps}
-            className="pointer-events-auto self-start bg-red-600 hover:bg-red-700 active:bg-red-800 text-white px-3.5 py-2 rounded-lg shadow-lg border border-red-400/40 text-xs font-extrabold flex items-center gap-2 transition-colors"
-          >
-            <LocateFixed
-              className={`w-4 h-4 shrink-0 ${locatingGps ? 'animate-spin' : ''}`}
-            />
-            <span>{locatingGps ? 'Mencari GPS...' : 'Gunakan Lokasi GPS Saya'}</span>
-          </button>
-        ) : (
-          <div className="hidden sm:block" />
-        )}
+      {/* Tombol GPS taktis mengambang (di atas bilah legenda) */}
+      {isDraggable && (
+        <button
+          type="button"
+          onClick={handleUseCurrentGps}
+          disabled={locatingGps}
+          className="absolute bottom-[68px] sm:bottom-[60px] left-3 z-[800] pointer-events-auto bg-zinc-900/95 hover:bg-zinc-800 text-white border border-zinc-700 rounded-md px-3 py-2 text-xs shadow-md flex items-center gap-2 transition-colors"
+        >
+          <span className="relative flex h-2 w-2 shrink-0">
+            <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+          </span>
+          <LocateFixed
+            className={`w-3.5 h-3.5 shrink-0 ${locatingGps ? 'animate-spin' : ''}`}
+          />
+          <span>{locatingGps ? 'Mencari GPS...' : 'Gunakan Lokasi GPS Saya'}</span>
+        </button>
+      )}
 
-        <div
-          className={`pointer-events-auto self-start sm:self-auto px-2.5 py-1.5 rounded-lg shadow-md text-[10px] sm:text-[11px] flex flex-wrap items-center gap-2 sm:gap-2.5 border ${
+      {/* Bilah legenda terpadu (docked) tepat di bawah kanvas peta */}
+      <div
+        className={`shrink-0 z-[800] px-2.5 py-2 border-t text-[10px] sm:text-[11px] flex flex-wrap items-center gap-2 sm:gap-2.5 ${
+          isDark
+            ? 'bg-zinc-900/95 border-zinc-800 text-zinc-200'
+            : 'bg-white/95 border-zinc-300/90 text-zinc-700'
+        }`}
+      >
+        <span className="flex items-center gap-1 font-medium">
+          <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-red-600" /> SOS
+        </span>
+        <span className="flex items-center gap-1 font-medium">
+          <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-emerald-600" /> Montir
+        </span>
+        <span className="flex items-center gap-1 font-medium">
+          <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-blue-600" /> Toko Buka
+        </span>
+        <span className="flex items-center gap-1 font-medium">
+          <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-zinc-500" /> Toko Tutup
+        </span>
+
+        <span className={isDark ? 'text-zinc-700' : 'text-zinc-300'}>|</span>
+
+        <button
+          type="button"
+          onClick={toggleZoneOverlay}
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold transition-colors ${
             isDark
-              ? 'bg-zinc-900/95 border-zinc-800 text-zinc-200'
-              : 'bg-white/95 border-zinc-300/90 text-zinc-700'
+              ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-100'
+              : 'bg-stone-100 hover:bg-stone-200 text-zinc-800'
           }`}
         >
-          <span className="flex items-center gap-1 font-medium">
-            <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-red-600" /> SOS
-          </span>
-          <span className="flex items-center gap-1 font-medium">
-            <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-emerald-600" /> Montir
-          </span>
-          <span className="flex items-center gap-1 font-medium">
-            <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-blue-600" /> Toko Buka
-          </span>
-          <span className="flex items-center gap-1 font-medium">
-            <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-sm bg-zinc-500" /> Toko Tutup
-          </span>
+          <Info
+            className={`w-3 h-3 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}
+          />
+          <span>Tarif Zona</span>
+        </button>
 
-          <span className={isDark ? 'text-zinc-700' : 'text-zinc-300'}>|</span>
-
-          <button
-            type="button"
-            onClick={toggleZoneOverlay}
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold transition-colors ${
-              isDark
-                ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-100'
-                : 'bg-stone-100 hover:bg-stone-200 text-zinc-800'
+        {isMultiStopRoute ? (
+          <span
+            className={`text-[10px] font-bold hidden md:inline ${
+              isDark ? 'text-emerald-400' : 'text-emerald-700'
             }`}
           >
-            <Info
-              className={`w-3 h-3 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}
-            />
-            <span>Tarif Zona</span>
-          </button>
-
-          {isMultiStopRoute ? (
-            <span
-              className={`text-[10px] font-bold hidden md:inline ${
-                isDark ? 'text-emerald-400' : 'text-emerald-700'
-              }`}
-            >
-              • 1→2 Toko Part • 2→3 Lokasi
-            </span>
-          ) : (
-            <span
-              className={`text-[10px] font-bold hidden md:inline ${
-                isDark ? 'text-rose-400' : 'text-red-700'
-              }`}
-            >
-              • Rute Jalan Optimal
-            </span>
-          )}
-        </div>
+            • 1→2 Toko Part • 2→3 Lokasi
+          </span>
+        ) : (
+          <span
+            className={`text-[10px] font-bold hidden md:inline ${
+              isDark ? 'text-rose-400' : 'text-red-700'
+            }`}
+          >
+            • Rute Jalan Optimal
+          </span>
+        )}
       </div>
     </div>
   );

@@ -345,31 +345,40 @@ export default function MechanicDashboard() {
     setSelectedOrderId(null);
     setHistoryFilter('posko');
     setStatusBanner('');
+    knownOngoingIdsRef.current = null;
   };
 
   const handleUpdateMechanicStatus = async (newStatus) => {
     if (!currentMechanic) return;
-    await mapAPI.updateMechanicStatus(currentMechanic.id, newStatus);
-    setStatusBanner(`Status ${currentMechanic.name} diperbarui menjadi: ${newStatus}`);
-    await loadDashboardData(true);
+    try {
+      await mapAPI.updateMechanicStatus(currentMechanic.id, newStatus);
+      setStatusBanner(`Status ${currentMechanic.name} diperbarui menjadi: ${newStatus}`);
+      await loadDashboardData(true);
+    } catch (err) {
+      setStatusBanner('Gagal memperbarui status posko. Coba lagi.');
+    }
   };
 
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
-    await orderAPI.updateOrderStatus(orderId, newStatus);
-    const nextMechStatus = newStatus === 'PROSES' ? 'SIBUK' : 'SIAGA';
+    try {
+      await orderAPI.updateOrderStatus(orderId, newStatus);
+      const nextMechStatus = newStatus === 'PROSES' ? 'SIBUK' : 'SIAGA';
 
-    if (newStatus === 'SELESAI') {
-      setSelectedOrderId(null);
-      setStatusBanner(
-        `Order #${orderId} selesai. ${currentMechanic.name} kembali ke mode SIAGA.`
-      );
-    } else {
-      setStatusBanner(
-        `Status ${currentMechanic.name} diperbarui menjadi: ${nextMechStatus}`
-      );
+      if (newStatus === 'SELESAI') {
+        setSelectedOrderId(null);
+        setStatusBanner(
+          `Order #${orderId} selesai. ${currentMechanic.name} kembali ke mode SIAGA.`
+        );
+      } else {
+        setStatusBanner(
+          `Status ${currentMechanic.name} diperbarui menjadi: ${nextMechStatus}`
+        );
+      }
+
+      await loadDashboardData(true);
+    } catch (err) {
+      setStatusBanner('Gagal memperbarui status pesanan. Coba lagi.');
     }
-
-    await loadDashboardData(true);
   };
 
   const openStores = useMemo(() => stores.filter(isStoreOpen), [stores]);
@@ -384,6 +393,8 @@ export default function MechanicDashboard() {
 
   const handleUpdateWaypoint = async (storeId) => {
     if (!displayedOrder || waypointSaving) return;
+    const orderStatus = String(displayedOrder.order_status || '').toUpperCase();
+    if (orderStatus !== 'PENDING' && orderStatus !== 'PROSES') return;
     const cleanStoreId = storeId ? Number(storeId) : null;
     const store = cleanStoreId
       ? stores.find((s) => Number(s.id) === cleanStoreId)
@@ -493,7 +504,7 @@ export default function MechanicDashboard() {
           </div>
 
           {/* Status Posko Switcher (Tanpa Nested Borders) */}
-          <div className="flex flex-wrap items-center gap-1.5 bg-zinc-950/80 border border-zinc-800 p-1.5 rounded-lg self-start lg:self-auto max-w-full min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5 bg-zinc-950/80 border border-zinc-800 p-1.5 rounded-lg self-start lg:self-auto w-full sm:w-auto max-w-full min-w-0">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 px-2 shrink-0">
               Status:
             </span>
@@ -510,7 +521,7 @@ export default function MechanicDashboard() {
                   key={st}
                   type="button"
                   onClick={() => handleUpdateMechanicStatus(st)}
-                  className={`px-2.5 py-1.5 rounded-md text-[11px] font-extrabold transition-colors flex items-center gap-1.5 shrink-0 ${
+                  className={`flex-1 sm:flex-none px-2.5 py-1.5 rounded-md text-[11px] font-extrabold transition-colors flex items-center justify-center gap-1.5 shrink-0 min-w-[88px] ${
                     isSelected
                       ? activeCls
                       : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70'
@@ -786,6 +797,74 @@ export default function MechanicDashboard() {
                 </div>
               </div>
 
+              {/* Tombol aksi utama status pesanan (di atas Kendali Titik Singgah) */}
+              <div className="space-y-2.5">
+                {displayedOrder.order_status === 'PENDING' &&
+                  displayedOrder.customer_phone && (
+                    <a
+                      href={buildTriageWaUrl(displayedOrder)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-3 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition-colors"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      <span>Chat Triase WA Pelanggan</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                {displayedOrder.order_status === 'PENDING' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleUpdateOrderStatus(displayedOrder.order_id, 'PROSES')
+                    }
+                    className="w-full py-3.5 px-4 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg transition-colors flex items-center justify-center gap-2"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Terima &amp; Berangkat ke Lokasi</span>
+                  </button>
+                )}
+
+                {displayedOrder.order_status === 'PROSES' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleUpdateOrderStatus(displayedOrder.order_id, 'SELESAI')
+                    }
+                    className="w-full py-3.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg transition-colors flex items-center justify-center gap-2"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Konfirmasi Perbaikan Selesai</span>
+                  </button>
+                )}
+
+                {displayedOrder.order_status === 'SELESAI' && (
+                  <div className="p-3 rounded-lg bg-emerald-500/10 flex items-center justify-between gap-2 text-xs text-emerald-300">
+                    <span>Pesanan telah rampung.</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedOrderId(null)}
+                      className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shrink-0 transition-colors"
+                    >
+                      Kembali ke Standby
+                    </button>
+                  </div>
+                )}
+
+                {displayedOrder.order_status === 'BATAL' && (
+                  <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-700/60 flex items-center justify-between gap-2 text-xs text-zinc-400">
+                    <span>Pesanan dibatalkan pelanggan.</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedOrderId(null)}
+                      className="px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-[11px] shrink-0 transition-colors"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                )}
+              </div>
+
               {/* Kendali titik singgah: stok posko vs toko rekanan yang masih buka */}
               {!isPreviewingHistory && (
                 <div className="rounded-md border border-dashed border-zinc-700 bg-zinc-950 p-3.5 space-y-3">
@@ -855,71 +934,7 @@ export default function MechanicDashboard() {
                 </div>
               )}
 
-              {/* Action Button */}
-              {displayedOrder.order_status === 'PENDING' &&
-                displayedOrder.customer_phone && (
-                  <a
-                    href={buildTriageWaUrl(displayedOrder)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-3 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition-colors"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                    <span>Chat Triase WA Pelanggan</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-              {displayedOrder.order_status === 'PENDING' && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleUpdateOrderStatus(displayedOrder.order_id, 'PROSES')
-                  }
-                  className="w-full py-3.5 px-4 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg transition-colors flex items-center justify-center gap-2"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Terima &amp; Berangkat ke Lokasi</span>
-                </button>
-              )}
 
-              {displayedOrder.order_status === 'PROSES' && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleUpdateOrderStatus(displayedOrder.order_id, 'SELESAI')
-                  }
-                  className="w-full py-3.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg transition-colors flex items-center justify-center gap-2"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Konfirmasi Perbaikan Selesai</span>
-                </button>
-              )}
-
-              {displayedOrder.order_status === 'SELESAI' && (
-                <div className="p-3 rounded-lg bg-emerald-500/10 flex items-center justify-between gap-2 text-xs text-emerald-300">
-                  <span>Pesanan telah rampung.</span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedOrderId(null)}
-                    className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shrink-0 transition-colors"
-                  >
-                    Kembali ke Standby
-                  </button>
-                </div>
-              )}
-
-              {displayedOrder.order_status === 'BATAL' && (
-                <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-700/60 flex items-center justify-between gap-2 text-xs text-zinc-400">
-                  <span>Pesanan dibatalkan pelanggan.</span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedOrderId(null)}
-                    className="px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-[11px] shrink-0 transition-colors"
-                  >
-                    Tutup
-                  </button>
-                </div>
-              )}
             </div>
           ) : (
             <div className="bg-zinc-900 border border-dashed border-zinc-800 rounded-lg p-7 text-center space-y-2.5 shadow-lg">

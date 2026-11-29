@@ -352,6 +352,7 @@ export default function CustomerEmergency() {
   const [statusBanner, setStatusBanner] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [waypointNotice, setWaypointNotice] = useState(null);
+  const [whatsAppFallbackUrl, setWhatsAppFallbackUrl] = useState(null);
 
   const lastActiveOrderRef = useRef(null);
   const lastRouteRevisionRef = useRef(0);
@@ -777,6 +778,11 @@ export default function CustomerEmergency() {
     setStatusBanner('');
 
     const chosenMech = dispatchCalculation.mechanic;
+    if (!chosenMech?.id) {
+      setSubmitting(false);
+      setStatusBanner('Tidak ada montir siaga tersedia saat ini. Coba lagi nanti.');
+      return;
+    }
     const payload = {
       user_id: user?.id || 1,
       customer_name: cleanName,
@@ -820,6 +826,7 @@ export default function CustomerEmergency() {
         );
 
         const waUrl = buildWhatsAppUrl(savedOrder);
+        setWhatsAppFallbackUrl(waUrl);
         window.open(waUrl, '_blank', 'noopener,noreferrer');
       }
     } finally {
@@ -830,12 +837,20 @@ export default function CustomerEmergency() {
   // Batalkan pesanan aktif
   const handleCancelActiveOrder = async () => {
     if (!activeOrder) return;
+    const cancelledOrder = activeOrder;
     lastActiveOrderRef.current = null;
-    await orderAPI.updateOrderStatus(activeOrder.order_id, 'BATAL');
-    setActiveOrder(null);
-    setFormStep(1);
-    setStatusBanner('Pesanan darurat dibatalkan. Anda dapat menentukan titik baru.');
-    await syncMapAndActiveOrder();
+    try {
+      await orderAPI.updateOrderStatus(cancelledOrder.order_id, 'BATAL');
+      setActiveOrder(null);
+      setFormStep(1);
+      setWhatsAppFallbackUrl(null);
+      setStatusBanner('Pesanan darurat dibatalkan. Anda dapat menentukan titik baru.');
+      await syncMapAndActiveOrder();
+    } catch (err) {
+      lastActiveOrderRef.current = cancelledOrder;
+      setActiveOrder(cancelledOrder);
+      setStatusBanner('Gagal membatalkan pesanan. Coba lagi.');
+    }
   };
 
   const activeRouteLine =
@@ -897,10 +912,10 @@ export default function CustomerEmergency() {
 
       {/* Notifikasi Status */}
       {statusBanner && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center justify-between shadow-xs">
-          <div className="flex items-center gap-2">
+        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center justify-between gap-2 shadow-xs">
+          <div className="min-w-0 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span className="font-medium">{statusBanner}</span>
+            <span className="font-medium min-w-0 break-words">{statusBanner}</span>
           </div>
           <button
             type="button"
@@ -913,8 +928,35 @@ export default function CustomerEmergency() {
         </div>
       )}
 
-      {/* Main Content Grid: Map-First Left (7 Cols) + Guided Card / Active Tracker Right (5 Cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+      {whatsAppFallbackUrl && (
+        <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-2 shadow-xs">
+          <div className="min-w-0 flex items-center gap-2">
+            <span className="font-medium min-w-0 break-words">
+              Pesanan tercatat. Jika WhatsApp tidak terbuka otomatis, buka manual.
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href={whatsAppFallbackUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition-colors"
+            >
+              Buka WhatsApp Sekarang
+            </a>
+            <button
+              type="button"
+              onClick={() => setWhatsAppFallbackUrl(null)}
+              className="text-amber-700 hover:text-amber-900 font-bold px-1.5 py-0.5"
+              aria-label="Tutup tautan WhatsApp"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content Grid: Map-First Left (7 Cols) + Guided Card / Active Tracker Right (5 Cols) */}      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* Left Column: Map-First Viewport + 1-Row Telemetry Strip */}
         <div className="lg:col-span-7 space-y-2.5">
           {/* Bilah atas peta: identitas + montir siaga + instruksi singkat */}
@@ -1016,7 +1058,7 @@ export default function CustomerEmergency() {
                     className={`metric text-base sm:text-lg font-black tracking-tight ${
                       !activeOrder && isOutsideCoverage
                         ? 'text-zinc-400'
-                        : 'text-red-600'
+                        : 'text-zinc-900'
                     }`}
                   >
                     {!activeOrder && isOutsideCoverage
@@ -1268,7 +1310,7 @@ export default function CustomerEmergency() {
                   <span
                     className={`w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center ${
                       formStep === 1
-                        ? 'bg-red-600 text-white'
+                        ? 'bg-zinc-900 text-white'
                         : 'bg-emerald-600 text-white'
                     }`}
                   >
@@ -1287,7 +1329,7 @@ export default function CustomerEmergency() {
                   <span
                     className={`w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center ${
                       formStep === 2
-                        ? 'bg-red-600 text-white'
+                        ? 'bg-zinc-900 text-white'
                         : 'bg-stone-100 text-zinc-500'
                     }`}
                   >
@@ -1322,7 +1364,7 @@ export default function CustomerEmergency() {
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm sm:text-base font-extrabold text-zinc-900 flex items-center gap-2">
-                      <Wrench className="w-4 h-4 text-red-600 shrink-0" />
+                      <Wrench className="w-4 h-4 text-zinc-900 shrink-0" />
                       <span>Pilih Kendala Motor</span>
                     </h2>
                     <span className="text-[11px] text-zinc-500 font-medium">
@@ -1332,8 +1374,7 @@ export default function CustomerEmergency() {
 
                   {/* Work-order rows: kendala, gejala teknis, durasi servis, tarif jasa */}
                   <div className="space-y-1.5">
-                    {ISSUE_OPTIONS.map((issue) => {
-                      const Icon = issue.icon;
+                    {ISSUE_OPTIONS.map((issue, index) => {
                       const isSelected = selectedIssueId === issue.id;
 
                       return (
@@ -1343,16 +1384,16 @@ export default function CustomerEmergency() {
                           onClick={() => setSelectedIssueId(issue.id)}
                           className={`w-full rounded-lg border text-left transition-colors px-3 py-2.5 flex items-center gap-3 ${
                             isSelected
-                              ? 'border-red-600 bg-red-50/90 shadow-xs'
+                              ? 'border-zinc-900 bg-amber-50/70 border-l-4 border-l-amber-500 shadow-xs'
                               : 'border-zinc-300/70 bg-concrete hover:bg-stone-100/80'
                           }`}
                         >
                           <span
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
-                              isSelected ? 'bg-red-600 text-white' : 'bg-white text-zinc-500'
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-zinc-100 metric text-xs font-bold ${
+                              isSelected ? 'bg-zinc-900 text-amber-400 border-zinc-900' : 'text-zinc-500'
                             }`}
                           >
-                            <Icon className="w-4 h-4" />
+                            {String(index + 1).padStart(2, '0')}
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -1373,7 +1414,7 @@ export default function CustomerEmergency() {
                             </span>
                             <span
                               className={`metric text-xs font-extrabold ${
-                                isSelected ? 'text-red-600' : 'text-zinc-900'
+                                isSelected ? 'text-zinc-900' : 'text-zinc-900'
                               }`}
                             >
                               Rp {issue.fee.toLocaleString('id-ID')}
@@ -1512,9 +1553,9 @@ export default function CustomerEmergency() {
                     role="switch"
                     aria-checked={usePass}
                     onClick={() => setUsePass((prev) => !prev)}
-                    className={`w-full rounded-lg border px-3 py-2.5 text-left transition-colors flex items-start gap-3 ${
+                    className={`w-full rounded-xl border px-4 py-4 text-left transition-colors flex items-start gap-4 ${
                       usePass
-                        ? 'border-emerald-600 bg-emerald-50'
+                        ? 'border-emerald-600 bg-emerald-50/80 shadow-sm'
                         : 'border-zinc-300 bg-concrete hover:bg-stone-100/80'
                     }`}
                   >
@@ -1528,15 +1569,15 @@ export default function CustomerEmergency() {
                         <span className="text-xs font-bold text-zinc-900">
                           Gunakan TitikKunci Pass
                         </span>
-                        <span
-                          className={`metric text-[10px] font-extrabold ${
-                            usePass ? 'text-emerald-700' : 'text-zinc-500'
-                          }`}
-                        >
-                          {usePass
-                            ? `Hemat Rp ${dispatchCalculation.passSavings.toLocaleString('id-ID')}`
-                            : 'Tarif dasar Rp 0'}
-                        </span>
+                        {usePass ? (
+                          <span className="metric text-[10px] font-extrabold text-emerald-700 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full">
+                            Gratis Tarif Dasar (Rp 0)
+                          </span>
+                        ) : (
+                          <span className="metric text-[10px] font-extrabold text-zinc-500">
+                            Tarif dasar Rp 0
+                          </span>
+                        )}
                       </span>
                       <span className="mt-1 block text-[11px] leading-snug text-zinc-500">
                         Member Ojol / Mahasiswa UBB — simulasi langganan; tarif dasar zona jadi Rp 0.

@@ -96,6 +96,14 @@ export default function Register({ setActivePage }) {
 
     const lat = parseFloat(locationLat);
     const lng = parseFloat(locationLng);
+    if (locationLat.trim() && (!isFinite(lat) || lat < -90 || lat > 90)) {
+      setErrorMessage('Latitude harus berada pada rentang -90 sampai 90.');
+      return;
+    }
+    if (locationLng.trim() && (!isFinite(lng) || lng < -180 || lng > 180)) {
+      setErrorMessage('Longitude harus berada pada rentang -180 sampai 180.');
+      return;
+    }
     const location = {
       address: trimmedAddress,
       lat: isFinite(lat) ? lat : selectedPartner.defaultLat,

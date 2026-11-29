@@ -205,7 +205,7 @@ export default function Navbar({ activePage, setActivePage }) {
                 } else {
                   activeBtnClass =
                     item.id === 'customer'
-                      ? 'bg-red-600 text-white shadow-sm'
+                      ? 'bg-zinc-900 text-white shadow-sm hover:bg-zinc-800'
                       : 'bg-white text-zinc-900 shadow-sm';
                 }
               } else {
@@ -236,7 +236,7 @@ export default function Navbar({ activePage, setActivePage }) {
               className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold uppercase tracking-wide border-2 transition-colors whitespace-nowrap rotate-[-1deg] ${
                 isOperationalMode
                   ? 'bg-amber-500/10 border-amber-400 text-amber-300 hover:bg-amber-500/20'
-                  : 'bg-red-600 border-zinc-900 text-white hover:bg-red-700'
+                  : 'bg-amber-400 border-2 border-zinc-900 text-zinc-950 font-bold hover:bg-amber-500'
               }`}
               title="Hotline Posko Darurat Balunijuk UBB"
             >
@@ -467,7 +467,7 @@ export default function Navbar({ activePage, setActivePage }) {
                 <button
                   type="button"
                   onClick={() => setActivePage('register')}
-                  className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm"
+                  className="px-3 py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm"
                 >
                   <UserPlus className="w-3.5 h-3.5" /> Daftar Mitra
                 </button>
@@ -524,7 +524,7 @@ export default function Navbar({ activePage, setActivePage }) {
                   className={`w-full flex items-center justify-between px-3.5 py-2 rounded-md text-xs font-semibold transition-colors ${
                     isActive
                       ? item.id === 'customer'
-                        ? 'bg-red-600 text-white shadow-sm'
+                        ? 'bg-zinc-900 text-white shadow-sm'
                         : isOperationalMode
                         ? 'bg-zinc-800 text-white'
                         : 'bg-zinc-900 text-white'
@@ -648,7 +648,7 @@ export default function Navbar({ activePage, setActivePage }) {
                       setActivePage('register');
                       setMobileMenuOpen(false);
                     }}
-                    className="px-3 py-2.5 rounded-md bg-red-600 text-center text-xs font-semibold text-white"
+                    className="px-3 py-2.5 rounded-md bg-zinc-900 text-center text-xs font-semibold text-white"
                   >
                     Daftar Mitra
                   </button>

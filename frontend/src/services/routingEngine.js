@@ -167,6 +167,10 @@ export async function fetchOptimalRoadSegment(startPoint, endPoint, signal) {
     }
 
     routeCache.set(cacheKey, { timestamp: Date.now(), data: bestCandidate });
+    if (routeCache.size > 200) {
+      const oldestKey = routeCache.keys().next().value;
+      if (oldestKey !== undefined) routeCache.delete(oldestKey);
+    }
     return bestCandidate;
   } catch (err) {
     if (err.name === 'AbortError' && signal?.aborted) {
@@ -212,6 +216,11 @@ export async function findOptimalDispatchRoute({
 }) {
   const siagaPool = mechanics.filter((m) => !m.status || m.status === 'SIAGA');
   const candidatePool = siagaPool.length > 0 ? siagaPool : mechanics;
+
+  // Guard: tidak ada kandidat montir -> kembalikan null agar pemanggil tidak crash.
+  if (!Array.isArray(candidatePool) || candidatePool.length === 0) {
+    return null;
+  }
 
   // Pra-seleksi 3 posko terdekat agar hemat request seluler di HP
   const rankedCandidates = [...candidatePool]
