@@ -1,5 +1,6 @@
 import React from 'react';
 import Navbar from './Navbar.jsx';
+import BrandLogo from './BrandLogo.jsx';
 import { ShieldCheck, MapPin, Wrench, Database } from 'lucide-react';
 
 export default function Layout({ children, activePage, setActivePage }) {
@@ -61,9 +62,7 @@ export default function Layout({ children, activePage, setActivePage }) {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-6">
             <div className="md:col-span-2 space-y-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-red-600 flex items-center justify-center text-white shadow-sm">
-                  <Wrench className="w-4 h-4" />
-                </div>
+                <BrandLogo size="sm" showWordmark={false} variant={isOperationalMode ? 'dark' : 'light'} />
                 <span
                   className={`font-bold text-base ${
                     isOperationalMode ? 'text-white' : 'text-zinc-900'

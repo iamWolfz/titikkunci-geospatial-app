@@ -12,6 +12,7 @@ import {
   Store,
   MapPin,
 } from 'lucide-react';
+import BrandLogo from '../components/BrandLogo.jsx';
 
 // Paket kemitraan B2B — implementasi demo-first (localStorage + shared sync).
 const PARTNER_PLANS = [
@@ -155,19 +156,20 @@ export default function Register({ setActivePage }) {
 
   return (
     <div className="max-w-md mx-auto py-4 sm:py-8">
-      <div className="bg-white border border-zinc-300/80 rounded-xl p-6 sm:p-8 shadow-md">
-        {/* Header */}
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-lg bg-red-600 shadow-sm mb-3">
-            <UserPlus className="w-7 h-7 text-white" />
+      <div className="bg-white border-2 border-zinc-900 rounded-lg shadow-md overflow-hidden">
+        {/* Header dua-warna */}
+        <div className="bg-zinc-900 text-white px-6 sm:px-8 py-6 text-center">
+          <div className="flex justify-center mb-3">
+            <BrandLogo size="lg" showWordmark={false} variant="dark" />
           </div>
-          <h2 className="text-xl font-extrabold text-zinc-900 tracking-tight">
+          <h2 className="text-xl font-extrabold tracking-tight">
             Pendaftaran Mitra TitikKunci
           </h2>
-          <p className="text-xs text-zinc-600 mt-1">
+          <p className="text-xs text-zinc-300 mt-1">
             Daftar sebagai mitra bengkel darurat atau toko sparepart rekanan di wilayah Bangka.
           </p>
         </div>
+        <div className="p-6 sm:p-8">
 
         {errorMessage && (
           <div className="mb-4 p-3.5 rounded-lg bg-red-50 text-red-800 text-xs flex items-center gap-2 font-medium">
@@ -275,7 +277,7 @@ export default function Register({ setActivePage }) {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Contoh: Bengkel Wong Kito"
-                className="w-full pl-10 pr-4 py-3 bg-concrete border border-zinc-300 rounded-xl text-zinc-900 placeholder-zinc-400 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
+                className="w-full pl-10 pr-4 py-3 bg-concrete border border-zinc-300 rounded-md text-zinc-900 placeholder-zinc-400 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
                 required
               />
             </div>
@@ -295,7 +297,7 @@ export default function Register({ setActivePage }) {
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
                 placeholder="0812xxxx / 62812xxxx"
-                className="w-full pl-10 pr-4 py-3 bg-concrete border border-zinc-300 rounded-xl text-zinc-900 placeholder-zinc-400 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
+                className="w-full pl-10 pr-4 py-3 bg-concrete border border-zinc-300 rounded-md text-zinc-900 placeholder-zinc-400 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
                 required
               />
             </div>
@@ -317,7 +319,7 @@ export default function Register({ setActivePage }) {
                 value={locationAddress}
                 onChange={(e) => setLocationAddress(e.target.value)}
                 placeholder="Contoh: Jl. Raya Balunijuk No. 12"
-                className="w-full pl-10 pr-4 py-3 bg-concrete border border-zinc-300 rounded-xl text-zinc-900 placeholder-zinc-400 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
+                className="w-full pl-10 pr-4 py-3 bg-concrete border border-zinc-300 rounded-md text-zinc-900 placeholder-zinc-400 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
                 required
               />
             </div>
@@ -328,7 +330,7 @@ export default function Register({ setActivePage }) {
                 value={locationLat}
                 onChange={(e) => setLocationLat(e.target.value)}
                 placeholder={`Latitude (${selectedPartner.defaultLat})`}
-                className="w-full px-3 py-2.5 bg-concrete border border-zinc-300 rounded-xl text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-red-500"
+                className="w-full px-3 py-2.5 bg-concrete border border-zinc-300 rounded-md text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-red-500"
               />
               <input
                 type="number"
@@ -336,7 +338,7 @@ export default function Register({ setActivePage }) {
                 value={locationLng}
                 onChange={(e) => setLocationLng(e.target.value)}
                 placeholder={`Longitude (${selectedPartner.defaultLng})`}
-                className="w-full px-3 py-2.5 bg-concrete border border-zinc-300 rounded-xl text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-red-500"
+                className="w-full px-3 py-2.5 bg-concrete border border-zinc-300 rounded-md text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-red-500"
               />
             </div>
             <p className="text-[11px] text-zinc-500">
@@ -369,6 +371,7 @@ export default function Register({ setActivePage }) {
           >
             Masuk ke Panel Mitra
           </button>
+        </div>
         </div>
       </div>
     </div>

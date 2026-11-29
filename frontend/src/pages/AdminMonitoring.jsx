@@ -369,10 +369,10 @@ export default function AdminMonitoring() {
   return (
     <div className="space-y-5">
       {/* Header Monitoring GIS (Minimalist Dark Slate) */}
-      <div className="bg-zinc-900 border border-zinc-700/70 rounded-xl p-5 sm:p-6 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 sm:p-6 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-zinc-800 flex items-center justify-center text-sky-400 shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-zinc-800 flex items-center justify-center text-sky-400 shrink-0">
               <Activity className="w-5 h-5" />
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-zinc-100 tracking-tight">
@@ -417,12 +417,12 @@ export default function AdminMonitoring() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-zinc-900 border border-zinc-700/70 rounded-lg p-4">
+        <div className="bg-zinc-900 border border-zinc-800 border-t-2 border-t-emerald-500 rounded-lg p-4">
           <div className="flex items-center justify-between text-zinc-400 text-xs">
             <span>Armada Montir Siaga</span>
             <Wrench className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-2xl font-black text-zinc-100 mt-1.5">
+          <div className="metric tabular-nums text-2xl font-black text-zinc-100 mt-1.5">
             {metrics.siagaCount}{' '}
             <span className="text-sm font-semibold text-zinc-500">
               / {metrics.totalMechanics} Pos
@@ -433,7 +433,7 @@ export default function AdminMonitoring() {
           </div>
         </div>
 
-        <div className="bg-zinc-900 border border-zinc-700/70 rounded-lg p-4">
+        <div className="bg-zinc-900 border border-zinc-800 border-t-2 border-t-amber-500 rounded-lg p-4">
           <div className="flex items-center justify-between text-zinc-400 text-xs">
             <span>Panggilan Aktif</span>
             <AlertTriangle
@@ -443,7 +443,7 @@ export default function AdminMonitoring() {
             />
           </div>
           <div
-            className={`text-2xl font-black mt-1.5 ${
+            className={`metric tabular-nums text-2xl font-black mt-1.5 ${
               metrics.activeCount > 0 ? 'text-amber-300' : 'text-zinc-100'
             }`}
           >
@@ -454,12 +454,12 @@ export default function AdminMonitoring() {
           </div>
         </div>
 
-        <div className="bg-zinc-900 border border-zinc-700/70 rounded-lg p-4">
+        <div className="bg-zinc-900 border border-zinc-800 border-t-2 border-t-sky-500 rounded-lg p-4">
           <div className="flex items-center justify-between text-zinc-400 text-xs">
             <span>Penanganan Selesai</span>
             <Shield className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-2xl font-black text-zinc-100 mt-1.5">
+          <div className="metric tabular-nums text-2xl font-black text-zinc-100 mt-1.5">
             {metrics.completedCount}{' '}
             <span className="text-sm font-semibold text-zinc-500">
               / {metrics.totalOrders}
@@ -470,12 +470,12 @@ export default function AdminMonitoring() {
           </div>
         </div>
 
-        <div className="bg-zinc-900 border border-zinc-700/70 rounded-lg p-4">
+        <div className="bg-zinc-900 border border-zinc-800 border-t-2 border-t-emerald-500 rounded-lg p-4">
           <div className="flex items-center justify-between text-zinc-400 text-xs">
             <span>Akumulasi Jasa Selesai</span>
             <TrendingUp className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-xl sm:text-2xl font-black text-emerald-300 mt-1.5 truncate">
+          <div className="metric tabular-nums text-xl sm:text-2xl font-black text-emerald-300 mt-1.5 truncate">
             Rp {metrics.totalRevenue.toLocaleString('id-ID')}
           </div>
           <div className="text-[11px] text-zinc-400 mt-1">
@@ -593,7 +593,7 @@ export default function AdminMonitoring() {
         {/* Right: Armada Posko & Toko Rekanan (5 Cols) */}
         <div className="lg:col-span-5 space-y-4">
           {/* Daftar 6 Posko Bengkel Motor */}
-          <div className="bg-zinc-900 border border-zinc-700/70 rounded-xl p-5 shadow-lg space-y-3.5">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 shadow-lg space-y-3.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-bold text-zinc-100">
                 <Wrench className="w-4 h-4 text-emerald-400" />
@@ -608,7 +608,7 @@ export default function AdminMonitoring() {
                 return (
                   <div
                     key={m.id}
-                    className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800/70 flex items-center justify-between gap-2.5"
+                    className="p-3 rounded-md bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2.5 min-w-0"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -630,11 +630,11 @@ export default function AdminMonitoring() {
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row">
+                    <div className="flex shrink-0 flex-wrap items-end justify-end gap-1.5 sm:flex-row">
                       <button
                         type="button"
                         onClick={() => handleTogglePartnerPlan(m, 'mechanic')}
-                        className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold uppercase transition-colors ${
+                        className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold uppercase transition-colors shrink-0 ${
                           isProPartner(m)
                             ? 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
                             : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
@@ -646,7 +646,7 @@ export default function AdminMonitoring() {
                       <button
                         type="button"
                         onClick={() => handleToggleMechanicStatus(m)}
-                        className={`px-3 py-1.5 rounded-xl text-[10px] font-extrabold uppercase transition-colors ${getMechStatusBadge(
+                        className={`px-3 py-1.5 rounded-md text-[10px] font-extrabold uppercase transition-colors shrink-0 ${getMechStatusBadge(
                           m.status
                         )}`}
                         title="Klik untuk mengganti status posko"
@@ -661,7 +661,7 @@ export default function AdminMonitoring() {
           </div>
 
           {/* Daftar 4 Toko Sparepart Motor */}
-          <div className="bg-zinc-900 border border-zinc-700/70 rounded-xl p-5 shadow-lg space-y-3.5">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 shadow-lg space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-bold text-zinc-100">
                 <Store className="w-4 h-4 text-sky-400" />
@@ -676,7 +676,7 @@ export default function AdminMonitoring() {
               {stores.map((st) => {
                 const isOpen = st.is_open !== false;
                 return (
-                  <div key={st.id} className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800/70 flex items-center justify-between gap-2.5 text-xs">
+                  <div key={st.id} className="p-3 rounded-md bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2.5 text-xs min-w-0">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-bold text-zinc-100 truncate">{st.name}</span>
@@ -691,11 +691,11 @@ export default function AdminMonitoring() {
                         {st.jam_operasional || '08:00 - 20:00 WIB'}
                       </div>
                     </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row">
+                    <div className="flex shrink-0 flex-wrap items-end justify-end gap-1.5 sm:flex-row">
                       <button
                         type="button"
                         onClick={() => handleTogglePartnerPlan(st, 'store')}
-                        className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold uppercase transition-colors ${
+                        className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold uppercase transition-colors shrink-0 ${
                           isProPartner(st)
                             ? 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
                             : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
@@ -707,7 +707,7 @@ export default function AdminMonitoring() {
                       <button
                         type="button"
                         onClick={() => handleToggleStoreStatus(st)}
-                        className={`px-3 py-1.5 rounded-xl text-[10px] font-extrabold uppercase transition-colors ${
+                        className={`px-3 py-1.5 rounded-md text-[10px] font-extrabold uppercase transition-colors shrink-0 ${
                           isOpen
                             ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
                             : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
@@ -726,14 +726,14 @@ export default function AdminMonitoring() {
       </div>
 
       {/* Log Operasional Panggilan Darurat */}
-      <div className="bg-zinc-900 border border-zinc-700/70 rounded-xl p-5 shadow-lg space-y-4">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 shadow-lg space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-sm font-bold text-zinc-100">
             <Route className="w-4 h-4 text-amber-400" />
             <span>Log Panggilan &amp; Rute Disposisi</span>
           </div>
 
-          <div className="flex items-center gap-1 bg-zinc-950/80 p-1 rounded-xl text-xs self-start sm:self-auto">
+          <div className="flex items-center gap-1 bg-zinc-950/80 p-1 rounded-md text-xs self-start sm:self-auto flex-wrap">
             {[
               { id: 'ALL', label: `Semua (${orders.length})` },
               { id: 'ACTIVE', label: `Aktif (${metrics.activeCount})` },
@@ -764,10 +764,10 @@ export default function AdminMonitoring() {
                 <div
                   key={ord.order_id}
                   onClick={() => setFocusedOrderId(ord.order_id)}
-                  className={`p-4 rounded-lg cursor-pointer transition-colors space-y-2.5 ${
+                  className={`p-4 rounded-lg border cursor-pointer transition-colors space-y-2.5 min-w-0 ${
                     isFocused
-                      ? 'bg-zinc-950 ring-1 ring-sky-500/60'
-                      : 'bg-zinc-950/80 border border-zinc-800/70 hover:bg-zinc-900/80'
+                      ? 'bg-zinc-950 border-sky-500/60 ring-1 ring-sky-500/60'
+                      : 'bg-zinc-950/80 border border-zinc-800 hover:border-zinc-600 hover:bg-zinc-900/80'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -809,7 +809,7 @@ export default function AdminMonitoring() {
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-zinc-800/70 flex items-center justify-between text-xs">
+                  <div className="pt-2 border-t border-dashed border-zinc-700 flex items-center justify-between text-xs">
                     <span className="text-zinc-400 flex items-center gap-1 text-[11px]">
                       <Clock className="w-3 h-3" />
                       {ord.created_at
@@ -819,7 +819,7 @@ export default function AdminMonitoring() {
                           })
                         : '-'}
                     </span>
-                    <span className="text-base font-black text-emerald-300">
+                    <span className="metric tabular-nums text-base font-black text-emerald-300">
                       Rp {Number(ord.total_cost || 0).toLocaleString('id-ID')}
                     </span>
                   </div>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
+import BrandLogo from './BrandLogo.jsx';
 import {
   Wrench,
   PhoneCall,
@@ -136,10 +137,10 @@ export default function Navbar({ activePage, setActivePage }) {
 
   return (
     <header
-      className={`sticky top-0 z-[1100] backdrop-blur-md border-b transition-colors duration-200 ${
+      className={`sticky top-0 z-[1100] border-b-2 transition-colors duration-200 ${
         isOperationalMode
-          ? 'bg-zinc-950/95 border-zinc-800/80 text-zinc-100 shadow-lg'
-          : 'bg-white/95 border-zinc-300/80 text-zinc-900 shadow-sm'
+          ? 'bg-zinc-950 border-zinc-800 text-zinc-100'
+          : 'bg-white border-zinc-900 text-zinc-900'
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -152,9 +153,7 @@ export default function Navbar({ activePage, setActivePage }) {
               setMobileMenuOpen(false);
             }}
           >
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-red-600 flex items-center justify-center shadow-sm">
-              <Wrench className="w-5 h-5 text-white" />
-            </div>
+            <BrandLogo size="sm" showWordmark={false} variant={isOperationalMode ? 'dark' : 'light'} />
             <div>
               <div className="flex items-center gap-2">
                 <span
@@ -220,7 +219,7 @@ export default function Navbar({ activePage, setActivePage }) {
                   key={item.id}
                   type="button"
                   onClick={() => setActivePage(item.id)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${activeBtnClass}`}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${activeBtnClass}`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   <span>{item.label}</span>
@@ -234,26 +233,20 @@ export default function Navbar({ activePage, setActivePage }) {
             {/* Quick Emergency Hotline */}
             <a
               href="tel:081271829301"
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold uppercase tracking-wide border-2 transition-colors whitespace-nowrap rotate-[-1deg] ${
                 isOperationalMode
-                  ? 'bg-zinc-900 border border-zinc-800 text-zinc-300 hover:bg-zinc-800'
-                  : 'bg-red-50 border border-red-200/70 text-red-700 hover:bg-red-100/80'
+                  ? 'bg-amber-500/10 border-amber-400 text-amber-300 hover:bg-amber-500/20'
+                  : 'bg-red-600 border-zinc-900 text-white hover:bg-red-700'
               }`}
               title="Hotline Posko Darurat Balunijuk UBB"
             >
               <PhoneCall
                 className={`w-3.5 h-3.5 shrink-0 ${
-                  isOperationalMode ? 'text-rose-400' : 'text-red-600'
+                  isOperationalMode ? 'text-rose-400' : 'text-white'
                 }`}
               />
               <span className="hidden xl:inline text-[11px]">Hotline 24 Jam:</span>
-              <span
-                className={`font-bold ${
-                  isOperationalMode ? 'text-white' : 'text-red-900'
-                }`}
-              >
-                0812-7182-9301
-              </span>
+              <span className="font-bold text-white">0812-7182-9301</span>
             </a>
 
             {/* User Profile or Login */}
@@ -262,7 +255,7 @@ export default function Navbar({ activePage, setActivePage }) {
                 <button
                   type="button"
                   onClick={() => setUserDropdownOpen((prev) => !prev)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs transition-colors ${
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs transition-colors ${
                     isOperationalMode
                       ? 'bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-200'
                       : 'bg-white border border-zinc-300 hover:bg-concrete text-zinc-800 shadow-xs'
@@ -463,7 +456,7 @@ export default function Navbar({ activePage, setActivePage }) {
                 <button
                   type="button"
                   onClick={() => setActivePage('login')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 ${
                     isOperationalMode
                       ? 'bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800'
                       : 'bg-stone-100 hover:bg-stone-200 text-zinc-700'
@@ -474,7 +467,7 @@ export default function Navbar({ activePage, setActivePage }) {
                 <button
                   type="button"
                   onClick={() => setActivePage('register')}
-                  className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm"
+                  className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm"
                 >
                   <UserPlus className="w-3.5 h-3.5" /> Daftar Mitra
                 </button>
@@ -486,7 +479,7 @@ export default function Navbar({ activePage, setActivePage }) {
           <div className="flex md:hidden items-center gap-2">
             <a
               href="tel:081271829301"
-              className={`sm:hidden p-2.5 rounded-xl transition-colors ${
+              className={`sm:hidden p-2.5 rounded-md transition-colors ${
                 isOperationalMode
                   ? 'bg-zinc-900 text-rose-400 border border-zinc-800'
                   : 'bg-red-50 text-red-600 border border-red-200/70'
@@ -498,7 +491,7 @@ export default function Navbar({ activePage, setActivePage }) {
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className={`p-2.5 rounded-xl transition-colors ${
+              className={`p-2.5 rounded-md transition-colors ${
                 isOperationalMode
                   ? 'bg-zinc-900 text-zinc-300 hover:text-white border border-zinc-800'
                   : 'bg-stone-100 text-zinc-700 hover:bg-stone-200'
@@ -528,7 +521,7 @@ export default function Navbar({ activePage, setActivePage }) {
                     setActivePage(item.id);
                     setMobileMenuOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                  className={`w-full flex items-center justify-between px-3.5 py-2 rounded-md text-xs font-semibold transition-colors ${
                     isActive
                       ? item.id === 'customer'
                         ? 'bg-red-600 text-white shadow-sm'
@@ -608,7 +601,7 @@ export default function Navbar({ activePage, setActivePage }) {
                           setActivePage('register');
                           setMobileMenuOpen(false);
                         }}
-                        className={`px-3 py-2.5 rounded-xl text-center text-xs font-semibold ${
+                        className={`px-3 py-2.5 rounded-md text-center text-xs font-semibold ${
                           isOperationalMode
                             ? 'bg-zinc-900 text-emerald-400 border border-zinc-800'
                             : 'bg-emerald-50 text-emerald-700'
@@ -622,7 +615,7 @@ export default function Navbar({ activePage, setActivePage }) {
                           setActivePage('login');
                           setMobileMenuOpen(false);
                         }}
-                        className={`px-3 py-2.5 rounded-xl text-center text-xs font-semibold ${
+                        className={`px-3 py-2.5 rounded-md text-center text-xs font-semibold ${
                           isOperationalMode
                             ? 'bg-zinc-900 text-zinc-200 border border-zinc-800'
                             : 'bg-stone-100 text-zinc-700'
@@ -641,7 +634,7 @@ export default function Navbar({ activePage, setActivePage }) {
                       setActivePage('login');
                       setMobileMenuOpen(false);
                     }}
-                    className={`px-3 py-2.5 rounded-xl text-center text-xs font-semibold ${
+                    className={`px-3 py-2.5 rounded-md text-center text-xs font-semibold ${
                       isOperationalMode
                         ? 'bg-zinc-900 text-zinc-200 border border-zinc-800'
                         : 'bg-stone-100 text-zinc-800'
@@ -655,7 +648,7 @@ export default function Navbar({ activePage, setActivePage }) {
                       setActivePage('register');
                       setMobileMenuOpen(false);
                     }}
-                    className="px-3 py-2.5 rounded-xl bg-red-600 text-center text-xs font-semibold text-white"
+                    className="px-3 py-2.5 rounded-md bg-red-600 text-center text-xs font-semibold text-white"
                   >
                     Daftar Mitra
                   </button>

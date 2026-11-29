@@ -303,6 +303,14 @@ export default function MechanicDashboard() {
     [mechanics, activeMechanicId]
   );
 
+  // Aksen pit-wall mengikuti status posko aktif (SIAGA / SIBUK / OFFLINE)
+  const poskoStatusAccent = (() => {
+    const status = currentMechanic?.status || 'SIAGA';
+    if (status === 'SIBUK') return 'border-l-amber-500';
+    if (status === 'OFFLINE') return 'border-l-zinc-600';
+    return 'border-l-emerald-500';
+  })();
+
   const poskoOrders = useMemo(
     () => orders.filter((o) => Number(o.mechanic_id) === Number(activeMechanicId)),
     [orders, activeMechanicId]
@@ -423,11 +431,13 @@ export default function MechanicDashboard() {
   const getStatusBadgeStyle = (status) => {
     switch (status) {
       case 'PENDING':
-        return 'bg-rose-500/15 text-rose-300';
+        return 'bg-rose-600 text-white';
       case 'PROSES':
-        return 'bg-amber-500/15 text-amber-300';
+        return 'bg-amber-500 text-zinc-900';
       case 'SELESAI':
-        return 'bg-emerald-500/15 text-emerald-300';
+        return 'bg-emerald-600 text-white';
+      case 'BATAL':
+        return 'bg-zinc-700 text-zinc-100';
       default:
         return 'bg-zinc-800 text-zinc-400';
     }
@@ -444,7 +454,9 @@ export default function MechanicDashboard() {
   return (
     <div className="space-y-5">
       {/* Top Minimalist Tactical Control Header */}
-      <div className="bg-zinc-900 border border-zinc-700/70 rounded-xl p-5 shadow-lg space-y-4">
+      <div
+        className={`bg-zinc-900 border border-zinc-800 border-l-4 ${poskoStatusAccent} rounded-lg p-5 shadow-lg space-y-4`}
+      >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5">
             <div className="w-11 h-11 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-400 shrink-0">
@@ -481,8 +493,8 @@ export default function MechanicDashboard() {
           </div>
 
           {/* Status Posko Switcher (Tanpa Nested Borders) */}
-          <div className="flex items-center gap-1.5 bg-zinc-950/80 border border-zinc-700/60 p-1.5 rounded-lg self-start lg:self-auto">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 px-2">
+          <div className="flex flex-wrap items-center gap-1.5 bg-zinc-950/80 border border-zinc-800 p-1.5 rounded-lg self-start lg:self-auto max-w-full min-w-0">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 px-2 shrink-0">
               Status:
             </span>
             {['SIAGA', 'SIBUK', 'OFFLINE'].map((st) => {
@@ -498,7 +510,7 @@ export default function MechanicDashboard() {
                   key={st}
                   type="button"
                   onClick={() => handleUpdateMechanicStatus(st)}
-                  className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition-colors flex items-center gap-1.5 ${
+                  className={`px-2.5 py-1.5 rounded-md text-[11px] font-extrabold transition-colors flex items-center gap-1.5 shrink-0 ${
                     isSelected
                       ? activeCls
                       : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70'
@@ -528,7 +540,7 @@ export default function MechanicDashboard() {
             <select
               value={activeMechanicId}
               onChange={(e) => handleSwitchPosko(e.target.value)}
-              className="px-3 py-2 bg-zinc-950/80 border border-zinc-700/70 rounded-xl text-xs font-semibold text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="px-3 py-2 bg-zinc-950/80 border border-zinc-700/70 rounded-md text-xs font-semibold text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 max-w-full min-w-0"
             >
               {mechanics.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -542,7 +554,7 @@ export default function MechanicDashboard() {
             type="button"
             onClick={() => loadDashboardData(false)}
             disabled={loading}
-            className="px-3.5 py-2 rounded-xl bg-zinc-950/80 hover:bg-zinc-800 border border-zinc-700/70 text-xs font-semibold text-zinc-200 flex items-center gap-1.5 self-start sm:self-auto transition-colors"
+            className="px-3.5 py-2 rounded-md bg-zinc-950/80 hover:bg-zinc-800 border border-zinc-700/70 text-xs font-semibold text-zinc-200 flex items-center gap-1.5 self-start sm:self-auto transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-emerald-400 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh Order Masuk</span>
@@ -634,7 +646,7 @@ export default function MechanicDashboard() {
                 href={buildGoogleMapsNavUrl(displayedOrder, stores)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
+                className="px-3.5 py-2 rounded-md bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
               >
                 <span>Navigasi Google Maps</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -646,25 +658,28 @@ export default function MechanicDashboard() {
         {/* Right Column: Active Dispatch Card & Queue History (5 Cols) */}
         <div className="lg:col-span-5 space-y-4">
           {displayedOrder ? (
-            <div className="bg-zinc-900 border border-zinc-700/70 rounded-xl p-5 shadow-lg space-y-4">
+            <div className="bg-zinc-900 border border-zinc-700 rounded-lg p-5 shadow-lg space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-2.5">
                   <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    className={`w-9 h-9 rounded-md flex items-center justify-center shrink-0 ${
                       displayedOrder.order_status === 'PENDING'
-                        ? 'bg-rose-500/15 text-rose-400'
+                        ? 'bg-rose-600 text-white'
                         : displayedOrder.order_status === 'PROSES'
-                        ? 'bg-amber-500/15 text-amber-400'
-                        : 'bg-emerald-500/15 text-emerald-400'
+                        ? 'bg-amber-500 text-zinc-900'
+                        : 'bg-emerald-600 text-white'
                     }`}
                   >
                     <Radio className="w-4 h-4" />
                   </div>
                   <div>
-                    <h2 className="text-sm sm:text-base font-extrabold text-zinc-100">
-                      {isPreviewingHistory
-                        ? `Arsip Panggilan #${displayedOrder.order_id}`
-                        : `Panggilan Darurat #${displayedOrder.order_id}`}
+                    <h2 className="flex flex-wrap items-baseline gap-x-2 text-sm sm:text-base font-extrabold text-zinc-100">
+                      <span>
+                        {isPreviewingHistory ? 'Arsip Panggilan' : 'Panggilan Darurat'}
+                      </span>
+                      <span className="metric text-xl sm:text-2xl font-black tracking-tight text-white">
+                        #{displayedOrder.order_id}
+                      </span>
                     </h2>
                     <p className="text-[11px] text-zinc-400 mt-0.5">
                       Ditugaskan ke: {displayedOrder.mechanic_name}
@@ -700,7 +715,7 @@ export default function MechanicDashboard() {
               </div>
 
               {/* Customer & Issue Details — data krusial lapangan diperbesar */}
-              <div className="bg-zinc-950/80 border border-zinc-700/60 rounded-lg p-4 space-y-3 text-sm">
+              <div className="bg-zinc-950 border border-zinc-700 rounded-md p-4 space-y-3 text-sm">
                 <div className="flex justify-between items-start gap-2">
                   <span className="text-[13px] text-zinc-300 shrink-0">Nama Pelanggan</span>
                   <strong className="text-sm sm:text-base font-bold text-zinc-50 text-right break-words min-w-0">
@@ -758,7 +773,7 @@ export default function MechanicDashboard() {
                     <FileText className="w-3.5 h-3.5" />
                     <span>Patokan / Merk Motor</span>
                   </div>
-                  <div className="bg-zinc-950/80 border border-zinc-700/60 rounded-xl px-3 py-2.5 text-sm text-zinc-100 break-words">
+                  <div className="bg-zinc-950 border border-zinc-700 rounded-md px-3 py-2.5 text-sm text-zinc-100 break-words">
                     {displayedOrder.notes || 'Tidak ada catatan patokan tambahan.'}
                   </div>
                 </div>
@@ -773,14 +788,14 @@ export default function MechanicDashboard() {
 
               {/* Kendali titik singgah: stok posko vs toko rekanan yang masih buka */}
               {!isPreviewingHistory && (
-                <div className="rounded-lg border border-zinc-700/60 bg-zinc-950/80 p-3.5 space-y-3">
+                <div className="rounded-md border border-dashed border-zinc-700 bg-zinc-950 p-3.5 space-y-3">
                   <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-zinc-200">
                     <Route className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Kendali Titik Singgah</span>
                   </div>
 
                   {waypointFeedback && (
-                    <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 px-3 py-2 text-[11px] text-emerald-300">
+                    <div className="rounded-md bg-amber-500/10 border border-amber-500/20 px-3 py-2 text-[11px] text-emerald-300">
                       {waypointFeedback}
                     </div>
                   )}
@@ -789,7 +804,7 @@ export default function MechanicDashboard() {
                     type="button"
                     disabled={waypointSaving}
                     onClick={() => handleUpdateWaypoint(null)}
-                    className={`w-full py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+                    className={`w-full py-2.5 px-3 rounded-md border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
                       displayedOrder.store_id
                         ? 'border-zinc-700 text-zinc-300 hover:bg-zinc-800'
                         : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
@@ -806,7 +821,7 @@ export default function MechanicDashboard() {
                         setSelectedWaypointStoreId(event.target.value)
                       }
                       disabled={waypointSaving || openStores.length === 0}
-                      className="min-w-0 flex-1 rounded-xl bg-zinc-900 border border-zinc-700 px-3 py-2 text-xs text-zinc-200 disabled:opacity-50"
+                      className="min-w-0 flex-1 rounded-md bg-zinc-900 border border-zinc-700 px-3 py-2 text-xs text-zinc-200 disabled:opacity-50"
                       aria-label="Pilih toko sparepart rekanan"
                     >
                       <option value="">Pilih toko rekanan (buka)...</option>
@@ -826,7 +841,7 @@ export default function MechanicDashboard() {
                       onClick={() =>
                         handleUpdateWaypoint(Number(selectedWaypointStoreId))
                       }
-                      className="shrink-0 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="shrink-0 px-3.5 py-2 rounded-md bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {waypointSaving ? 'Menghitung...' : 'Terapkan Toko'}
                     </button>
@@ -886,7 +901,7 @@ export default function MechanicDashboard() {
                   <button
                     type="button"
                     onClick={() => setSelectedOrderId(null)}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shrink-0 transition-colors"
+                    className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shrink-0 transition-colors"
                   >
                     Kembali ke Standby
                   </button>
@@ -899,7 +914,7 @@ export default function MechanicDashboard() {
                   <button
                     type="button"
                     onClick={() => setSelectedOrderId(null)}
-                    className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-[11px] shrink-0 transition-colors"
+                    className="px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-[11px] shrink-0 transition-colors"
                   >
                     Tutup
                   </button>
@@ -907,7 +922,7 @@ export default function MechanicDashboard() {
               )}
             </div>
           ) : (
-            <div className="bg-zinc-900 border border-zinc-700/70 rounded-xl p-7 text-center space-y-2.5 shadow-lg">
+            <div className="bg-zinc-900 border border-dashed border-zinc-800 rounded-lg p-7 text-center space-y-2.5 shadow-lg">
               <div className="w-11 h-11 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-400 mx-auto">
                 <ShieldCheck className="w-6 h-6" />
               </div>
@@ -921,13 +936,13 @@ export default function MechanicDashboard() {
           )}
 
           {/* Antrean & Riwayat Disposisi */}
-          <div className="bg-zinc-900 border border-zinc-700/70 rounded-xl p-5 shadow-lg space-y-3.5">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 shadow-lg space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-200">
                 Antrean &amp; Riwayat
               </h3>
 
-              <div className="flex items-center gap-1 bg-zinc-950/80 p-1 rounded-xl text-[11px]">
+              <div className="flex items-center gap-1 bg-zinc-950/80 p-1 rounded-md text-[11px] flex-wrap">
                 <button
                   type="button"
                   onClick={() => {
@@ -967,7 +982,7 @@ export default function MechanicDashboard() {
                       key={ord.order_id}
                       type="button"
                       onClick={() => setSelectedOrderId(ord.order_id)}
-                      className={`w-full text-left p-3.5 rounded-lg transition-colors flex items-center justify-between gap-2 ${
+                      className={`w-full text-left p-3.5 rounded-md border border-zinc-800 transition-colors flex items-center justify-between gap-2 min-w-0 ${
                         isSelected
                           ? 'bg-zinc-800/90 ring-1 ring-emerald-500/60'
                           : 'bg-zinc-950/80 border border-zinc-800/70 hover:bg-zinc-800/50'

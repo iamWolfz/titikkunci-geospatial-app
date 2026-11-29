@@ -910,7 +910,7 @@ export default function EmergencyMap({
       <div className="absolute top-3 left-3 right-14 z-[800] flex flex-wrap items-center gap-1.5 pointer-events-none">
         {!isDraggable && effectiveActiveOrder ? (
           <div
-            className={`pointer-events-auto px-3 py-1.5 rounded-xl text-[11px] font-bold shadow-md flex items-center gap-1.5 border ${
+            className={`pointer-events-auto px-3 py-1.5 rounded-lg text-[11px] font-bold shadow-md flex items-center gap-1.5 border ${
               isDark
                 ? 'bg-zinc-900/95 text-amber-300 border-amber-500/40'
                 : 'bg-amber-50/95 text-amber-900 border-amber-300'
@@ -927,7 +927,7 @@ export default function EmergencyMap({
           </div>
         ) : (
           <div
-            className={`pointer-events-auto flex items-center gap-0.5 sm:gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl shadow-md text-xs max-w-full overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden border ${
+            className={`pointer-events-auto flex items-center gap-0.5 sm:gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg shadow-md text-xs max-w-full min-w-0 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden border ${
               isDark
                 ? 'bg-zinc-900/95 border-zinc-800 text-zinc-200'
                 : 'bg-white/95 border-zinc-300/90 text-zinc-700'
@@ -988,7 +988,7 @@ export default function EmergencyMap({
 
         {isRouting && (
           <div
-            className={`pointer-events-none px-2.5 py-1.5 rounded-xl text-[11px] font-semibold shadow-md flex items-center gap-1.5 border ${
+            className={`pointer-events-none px-2.5 py-1.5 rounded-lg text-[11px] font-semibold shadow-md flex items-center gap-1.5 border ${
               isDark
                 ? 'bg-zinc-900/95 text-emerald-300 border-emerald-500/40'
                 : 'bg-zinc-900/90 text-white border-zinc-700'
@@ -1003,7 +1003,7 @@ export default function EmergencyMap({
       {/* Toast Feedback GPS */}
       {gpsFeedback && (
         <div
-          className={`absolute top-14 left-3 z-[850] text-[11px] font-medium px-3 py-1.5 rounded-xl shadow-lg pointer-events-none border ${
+          className={`absolute top-14 left-3 z-[850] text-[11px] font-medium px-3 py-1.5 rounded-md shadow-lg pointer-events-none border ${
             isDark
               ? 'bg-zinc-900/95 text-zinc-100 border-zinc-700'
               : 'bg-zinc-900/95 text-white border-zinc-800'
@@ -1053,7 +1053,7 @@ export default function EmergencyMap({
               return (
                 <div
                   key={z.id}
-                  className={`p-2.5 rounded-xl space-y-0.5 ${
+                  className={`p-2.5 rounded-md space-y-0.5 ${
                     isDark ? 'bg-zinc-800/70' : 'bg-concrete'
                   }`}
                 >
@@ -1084,7 +1084,7 @@ export default function EmergencyMap({
       {showControls && (
         <div className="absolute top-3 right-3 z-[800] flex flex-col items-end gap-1.5 pointer-events-auto">
           <div
-            className={`rounded-xl shadow-md p-1 flex flex-col border ${
+            className={`rounded-lg shadow-md p-1 flex flex-col border ${
               isDark
                 ? 'bg-zinc-900/95 border-zinc-800'
                 : 'bg-white/95 border-zinc-300/90'
@@ -1098,7 +1098,7 @@ export default function EmergencyMap({
               <button
                 type="button"
                 onClick={() => handleZoom(1)}
-                className={`p-2.5 rounded-lg transition-colors ${
+                className={`p-2.5 rounded-md transition-colors ${
                   isDark
                     ? 'hover:bg-zinc-800 text-zinc-200'
                     : 'hover:bg-stone-100 text-zinc-700'
@@ -1111,7 +1111,7 @@ export default function EmergencyMap({
               <button
                 type="button"
                 onClick={() => handleZoom(-1)}
-                className={`p-2.5 rounded-lg transition-colors ${
+                className={`p-2.5 rounded-md transition-colors ${
                   isDark
                     ? 'hover:bg-zinc-800 text-zinc-200'
                     : 'hover:bg-stone-100 text-zinc-700'
@@ -1125,7 +1125,7 @@ export default function EmergencyMap({
             <button
               type="button"
               onClick={handleRecenter}
-              className={`p-2.5 rounded-lg transition-colors ${
+              className={`p-2.5 rounded-md transition-colors ${
                 isDark
                   ? 'hover:bg-zinc-800 text-zinc-200 md:border-t md:border-zinc-800'
                   : 'hover:bg-stone-100 text-zinc-700 md:border-t md:border-zinc-200'
@@ -1140,7 +1140,7 @@ export default function EmergencyMap({
             <button
               type="button"
               onClick={() => setMobileLayersOpen((prev) => !prev)}
-              className={`p-2.5 rounded-lg transition-colors border-t ${
+              className={`p-2.5 rounded-md transition-colors border-t ${
                 isDark ? 'border-zinc-800' : 'border-zinc-200'
               } ${
                 mobileLayersOpen
@@ -1160,7 +1160,7 @@ export default function EmergencyMap({
 
           {mobileLayersOpen && (
             <div
-              className={`rounded-xl shadow-lg p-3 text-xs flex flex-col gap-2 border ${
+              className={`rounded-lg shadow-lg p-3 text-xs flex flex-col gap-2 border ${
                 isDark
                   ? 'bg-zinc-900/95 border-zinc-800 text-zinc-200'
                   : 'bg-white/95 border-zinc-300 text-zinc-700'
@@ -1216,7 +1216,7 @@ export default function EmergencyMap({
             type="button"
             onClick={handleUseCurrentGps}
             disabled={locatingGps}
-            className="pointer-events-auto self-start bg-red-600 hover:bg-red-700 active:bg-red-800 text-white px-3.5 py-2 rounded-xl shadow-lg border border-red-400/40 text-xs font-extrabold flex items-center gap-2 transition-colors"
+            className="pointer-events-auto self-start bg-red-600 hover:bg-red-700 active:bg-red-800 text-white px-3.5 py-2 rounded-lg shadow-lg border border-red-400/40 text-xs font-extrabold flex items-center gap-2 transition-colors"
           >
             <LocateFixed
               className={`w-4 h-4 shrink-0 ${locatingGps ? 'animate-spin' : ''}`}
@@ -1228,7 +1228,7 @@ export default function EmergencyMap({
         )}
 
         <div
-          className={`pointer-events-auto self-start sm:self-auto px-2.5 py-1.5 rounded-xl shadow-md text-[10px] sm:text-[11px] flex flex-wrap items-center gap-2 sm:gap-2.5 border ${
+          className={`pointer-events-auto self-start sm:self-auto px-2.5 py-1.5 rounded-lg shadow-md text-[10px] sm:text-[11px] flex flex-wrap items-center gap-2 sm:gap-2.5 border ${
             isDark
               ? 'bg-zinc-900/95 border-zinc-800 text-zinc-200'
               : 'bg-white/95 border-zinc-300/90 text-zinc-700'

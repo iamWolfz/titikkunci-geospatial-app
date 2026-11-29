@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { Wrench, ArrowRight, Phone, CheckCircle, AlertCircle, UserCheck } from 'lucide-react';
+import BrandLogo from '../components/BrandLogo.jsx';
 
 const QUICK_ACCOUNTS = [
   {
@@ -92,26 +93,27 @@ export default function Login({ setActivePage }) {
 
   return (
     <div className="max-w-md mx-auto py-4 sm:py-8">
-      <div className="bg-white border border-zinc-300/80 rounded-xl p-6 sm:p-8 shadow-md">
-        {/* Header */}
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-lg bg-red-600 shadow-sm mb-3">
-            <Wrench className="w-7 h-7 text-white" />
+      <div className="bg-white border-2 border-zinc-900 rounded-lg shadow-md overflow-hidden">
+        {/* Header dua-warna */}
+        <div className="bg-zinc-900 text-white px-6 sm:px-8 py-6 text-center">
+          <div className="flex justify-center mb-3">
+            <BrandLogo size="lg" showWordmark={false} variant="dark" />
           </div>
-          <h2 className="text-xl font-extrabold text-zinc-900 tracking-tight">
+          <h2 className="text-xl font-extrabold tracking-tight">
             Masuk ke TitikKunci
           </h2>
-          <p className="text-xs text-zinc-600 mt-1">
+          <p className="text-xs text-zinc-300 mt-1">
             Layanan Montir Darurat Pangkalpinang - Kampus UBB Balunijuk
           </p>
         </div>
+        <div className="p-6 sm:p-8">
 
         {/* Role Toggle Selector — khusus Mitra & Admin GIS */}
         <div className="grid grid-cols-2 gap-1 p-1 bg-stone-100 rounded-lg mb-6">
           <button
             type="button"
             onClick={() => handleRoleTabChange('mechanic')}
-            className={`py-2.5 px-1 text-xs font-bold rounded-xl transition-colors ${
+            className={`py-2.5 px-1 text-xs font-bold rounded-md transition-colors ${
               role === 'mechanic'
                 ? 'bg-emerald-600 text-white shadow-xs'
                 : 'text-zinc-600 hover:text-zinc-900'
@@ -122,7 +124,7 @@ export default function Login({ setActivePage }) {
           <button
             type="button"
             onClick={() => handleRoleTabChange('admin')}
-            className={`py-2.5 px-1 text-xs font-bold rounded-xl transition-colors ${
+            className={`py-2.5 px-1 text-xs font-bold rounded-md transition-colors ${
               role === 'admin'
                 ? 'bg-zinc-900 text-white shadow-xs'
                 : 'text-zinc-600 hover:text-zinc-900'
@@ -161,7 +163,7 @@ export default function Login({ setActivePage }) {
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
                 placeholder="Contoh: 081271829301"
-                className="w-full pl-10 pr-4 py-3 bg-concrete border border-zinc-300 rounded-xl text-zinc-900 placeholder-zinc-400 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
+                className="w-full pl-10 pr-4 py-3 bg-concrete border border-zinc-300 rounded-md text-zinc-900 placeholder-zinc-400 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-colors"
                 required
               />
             </div>
@@ -268,6 +270,7 @@ export default function Login({ setActivePage }) {
           >
             Daftar Mitra Bengkel/Toko
           </button>
+        </div>
         </div>
       </div>
     </div>

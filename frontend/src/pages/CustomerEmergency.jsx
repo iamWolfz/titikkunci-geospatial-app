@@ -893,24 +893,7 @@ export default function CustomerEmergency() {
 
   return (
     <div className="space-y-3 sm:space-y-5">
-      {/* Compact Clean Daylight Header (Judul jelas tanpa pemotongan teks di layar HP) */}
-      <div className="flex items-center justify-between gap-2.5 px-0.5">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-lg sm:text-2xl font-extrabold text-zinc-900 tracking-tight leading-snug">
-            Layanan Darurat Motor
-          </h1>
-          <p className="text-xs sm:text-sm text-zinc-600 hidden sm:block mt-0.5">
-            Tap lokasi motor mogok pada peta GIS Pangkalpinang &amp; Balunijuk untuk melihat montir dan rute tercepat.
-          </p>
-        </div>
-
-        <div className="inline-flex items-center gap-1.5 sm:gap-2 bg-white border border-zinc-300/80 shadow-xs px-2.5 sm:px-3 py-1.5 rounded-full shrink-0">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="text-[11px] sm:text-xs font-bold text-zinc-900 whitespace-nowrap">
-            {siagaMechanics.length} Montir Siaga
-          </span>
-        </div>
-      </div>
+      {/* Badge montir siaga & instruksi singkat dipindah ke bilah atas peta (above the fold) */}
 
       {/* Notifikasi Status */}
       {statusBanner && (
@@ -934,6 +917,23 @@ export default function CustomerEmergency() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* Left Column: Map-First Viewport + 1-Row Telemetry Strip */}
         <div className="lg:col-span-7 space-y-2.5">
+          {/* Bilah atas peta: identitas + montir siaga + instruksi singkat */}
+          <div className="flex items-center justify-between gap-2.5 px-1">
+            <div className="min-w-0">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                GIS Darurat • Pangkalpinang–UBB
+              </span>
+              <p className="text-xs text-zinc-600 hidden sm:block">
+                Tap pin merah untuk lokasi motor mogok.
+              </p>
+            </div>
+            <div className="inline-flex items-center gap-1.5 bg-white border border-zinc-300/80 shadow-xs px-2.5 py-1.5 rounded-md shrink-0">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[11px] font-bold text-zinc-900 whitespace-nowrap">
+                {siagaMechanics.length} Montir Siaga
+              </span>
+            </div>
+          </div>
           {/* Peta Interaktif Daylight Mode */}
           <div className="h-[340px] md:h-[clamp(360px,56vh,540px)]">
             <EmergencyMap
@@ -1035,7 +1035,14 @@ export default function CustomerEmergency() {
             /* ================================================================
                MODE PELACAKAN AKTIF: Tracker Progres 3 Tahap
                ================================================================ */
-            <div className="bg-white rounded-xl border border-zinc-300/80 shadow-md p-5 sm:p-6 space-y-5">
+            <div className="bg-white rounded-lg border-2 border-zinc-900 shadow-md p-5 sm:p-6 space-y-5">
+              {/* Header SPK */}
+              <div className="bg-zinc-900 text-white -mx-5 sm:-mx-6 -mt-5 sm:-mt-6 px-5 sm:px-6 py-3 flex items-center justify-between border-b-2 border-dashed border-zinc-700">
+                <span className="text-[11px] font-bold uppercase tracking-wider">
+                  SPK #{activeOrder.order_id} • DISPOSISI AKTIF
+                </span>
+                <span className="text-[10px] font-bold bg-red-600 px-2 py-0.5 rounded-sm">LIVE</span>
+              </div>
               {/* Header Order Aktif */}
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -1057,11 +1064,17 @@ export default function CustomerEmergency() {
                       </span>
                     )}
                   </div>
-                  <h2 className="text-base sm:text-lg font-extrabold text-zinc-900 mt-1">
+                  <div
+                    className={`mt-2 px-3 py-2 rounded-md text-center text-sm font-black uppercase tracking-wide ${
+                      activeOrder.order_status === 'PROSES'
+                        ? 'bg-amber-500 text-zinc-900'
+                        : 'bg-red-600 text-white'
+                    }`}
+                  >
                     {activeOrder.order_status === 'PROSES'
-                      ? 'Montir Sedang Menuju Lokasi'
-                      : 'Menunggu Konfirmasi Montir'}
-                  </h2>
+                      ? 'MONTIR MENUJU LOKASI'
+                      : 'MENUNGGU KONFIRMASI'}
+                  </div>
                 </div>
 
                 <button
@@ -1241,7 +1254,14 @@ export default function CustomerEmergency() {
             /* ================================================================
                FORMULIR DARURAT 2 TAHAP (Guided Step Card)
                ================================================================ */
-            <div className="bg-white rounded-xl border border-zinc-300/80 shadow-md p-4 sm:p-6 space-y-4">
+            <div className="bg-white rounded-lg border-2 border-zinc-900 shadow-md p-4 sm:p-6 space-y-4">
+              {/* Header SPK */}
+              <div className="bg-zinc-900 text-white -mx-4 sm:-mx-6 -mt-4 sm:-mt-6 px-4 sm:px-6 py-3 flex items-center justify-between border-b-2 border-dashed border-zinc-700">
+                <span className="text-[11px] font-bold uppercase tracking-wider">
+                  SPK BARU • {formStep === 1 ? '01 / DIAGNOSA KENDALA' : '02 / DATA & DISPOSISI'}
+                </span>
+                <span className="text-[10px] font-bold bg-amber-500 text-zinc-900 px-2 py-0.5 rounded-sm">DRAFT</span>
+              </div>
               {/* Step Indicator Bar */}
               <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-zinc-200">
                 <div className="flex items-center gap-2">
@@ -1535,8 +1555,8 @@ export default function CustomerEmergency() {
                     </span>
                   </button>
 
-                  {/* Rincian Biaya Transparan */}
-                  <div className="bg-concrete rounded-lg p-4 space-y-2.5 text-xs">
+                  {/* Rincian Biaya Transparan — gaya struk bengkel */}
+                  <div className="bg-white border border-dashed border-zinc-400 rounded-md p-4 space-y-2.5 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-zinc-900 flex items-center gap-1.5">
                         <ShieldCheck className="w-4 h-4 text-blue-600" />
@@ -1646,7 +1666,7 @@ export default function CustomerEmergency() {
                             : 'Bayar langsung ke montir'}
                         </div>
                       </div>
-                      <div className="metric text-2xl font-black text-zinc-900 tracking-tight">
+                      <div className="metric text-2xl font-black text-emerald-700 tracking-tight bg-emerald-50 border border-emerald-600 px-3 py-1 rounded-md -rotate-1">
                         Rp {dispatchCalculation.totalCost.toLocaleString('id-ID')}
                       </div>
                     </div>
