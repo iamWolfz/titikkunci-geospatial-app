@@ -107,7 +107,9 @@ titikkunci-app/
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── EmergencyMap.jsx       # Peta Leaflet, 4 poligon geofence, & rute multi-stop OSRM
+│   │   │   ├── Map/
+│   │   │   │   └── EmergencyMap.jsx   # Peta Leaflet, 4 poligon geofence, & rute multi-stop OSRM
+│   │   │   ├── BrandLogo.jsx          # Logo vektor SVG custom identitas Workshop Telemetry
 │   │   │   ├── Layout.jsx             # Wrapper tema Adaptive Hybrid (Daylight vs. Dark)
 │   │   │   └── Navbar.jsx             # Navigasi publik pelanggan & tautan portal mitra
 │   │   ├── pages/
