@@ -5,219 +5,248 @@
 
 ---
 
-## 📌 Deskripsi & Konteks Bisnis
-**TitikKunci** adalah platform web berbasis *Geographic Information System* (GIS) untuk menangani kondisi darurat pengendara sepeda motor (ban bocor, aki/kelistrikan mati, rantai/rem bermasalah, mesin mogok, hingga jasa stut/evakuasi) di koridor Pangkalpinang hingga Kampus Universitas Bangka Belitung (UBB), Balunijuk.
+## 📌 Tentang Proyek
 
-Aplikasi ini menerapkan pendekatan **Guest-First** untuk pelanggan darurat agar pemanggilan montir dapat dilakukan dalam hitungan detik tanpa hambatan pembuatan akun, sekaligus menyediakan portal operasional terpisah bagi mitra bengkel/montir dan admin monitoring.
+TitikKunci adalah aplikasi web berbasis *Geographic Information System* (GIS) untuk membantu pengendara motor yang mengalami masalah di jalan, mulai dari ban bocor, aki atau kelistrikan mati, rantai/rem bermasalah, mesin mogok, sampai kebutuhan stut/evakuasi. Wilayah layanannya mencakup koridor Pangkalpinang hingga Kampus Universitas Bangka Belitung (UBB) di Balunijuk.
+
+Pelanggan dapat memesan montir tanpa membuat akun (*guest-first*), sementara mitra montir dan admin memiliki panel operasional masing-masing. Data pesanan, pos montir, toko, dan zona layanan disimpan terpusat di MySQL.
 
 ---
 
-## 🚀 Fitur Utama & Arsitektur Spasial
-1. **Interactive GIS Map (`Leaflet.js` & `OpenStreetMap`):**
-   - Penentuan titik lokasi mogok secara *real-time* melalui GPS perangkat maupun geser pin manual pada peta.
-   - Penguncian koordinat peta otomatis saat pesanan darurat sedang berlangsung (order aktif `PENDING`/`PROSES`).
-2. **4-Zone Polygon Geofencing (MySQL 8.4 `POLYGON` `SRID 4326` & `Ray-Casting Algorithm`):**
-   - Batas layanan disimpan sebagai geometri poligon **native MySQL 8.4** (`POLYGON SRID 4326`) dan dibaca kembali oleh backend untuk mendeteksi zona titik mogok secara otomatis.
-   - Validasi batas jangkauan layanan aktif ke dalam **4 Zona Geofence Poligon**:
+## 🚀 Fitur Utama
+
+1. **Peta interaktif (Leaflet + OpenStreetMap)**
+   - Titik lokasi mogok bisa diambil dari GPS perangkat atau digeser manual pada peta.
+   - Peta otomatis terkunci saat ada pesanan aktif (`PENDING`/`PROSES`) agar koordinat tidak berubah di tengah proses.
+
+2. **Geofencing 4 zona (MySQL 8.4, `POLYGON` `SRID 4326`)**
+   - Batas layanan disimpan sebagai geometri poligon native MySQL 8.4 dan dibaca langsung oleh backend.
+   - Sistem mendeteksi zona titik mogok secara otomatis:
      - **Zona 1:** Kampus UBB & Balunijuk
      - **Zona 2:** Koridor Utara (Selindung – Gabek)
      - **Zona 3:** Pusat Kota Pangkalpinang
      - **Zona 4:** Semabung – Bukit Intan – Air Itam
-   - Sistem otomatis menampilkan peringatan dan mengunci tombol pemesanan apabila koordinat berada di luar 4 zona layanan.
-3. **OSRM Road Network Routing & Multi-Stop Calculation:**
-   - Perhitungan jarak tempuh riil (`km`) dan estimasi waktu tiba (`mnt`) mengikuti jaringan jalan raya menggunakan **OSRM Routing Engine** (dengan formula **Haversine** sebagai penyaring kandidat posko awal dan *fallback* × 1,28 bila OSRM gagal).
-   - Mendukung rute berantai **Multi-Stop** (`Pos Montir → Singgah Toko Sparepart Rekanan → Titik Mogok`) apabila pelanggan membutuhkan pembelian komponen pengganti, maupun rute **Direct** (`Pos Montir → Titik Mogok`) bila memakai stok posko.
-   - Setiap rute final disimpan sebagai geometri **`LINESTRING` native `SRID 4326`** (`route_line`) beserta metadata `route_legs` (JSON), `total_km`, `eta_minutes`, dan `route_revision` pada tabel `pesanan_darurat`.
-4. **Guest-First Customer Flow (Tanpa Login):**
-   - Pelanggan darurat tidak diwajibkan login/register. Form `Nama Pelanggan` dan `Nomor WhatsApp Aktif` awalnya kosong; auto-fill hanya dari `localStorage['titikkunci_customer_identity']`.
-   - Sesi order aktif **100% dibaca dari MySQL** (`pesanan_darurat`) melalui `orderAPI`; tidak ada cache `localStorage` order. Order pelanggan disaring berdasarkan nomor WhatsApp di `titikkunci_customer_identity` agar perangkat tidak menampilkan order pelanggan lain, dan polling memakai guard *in-flight* agar tidak terjadi loop sinkronisasi.
-5. **Triase WhatsApp 1-Klik Montir:**
-   - Setelah pesanan tercatat, aplikasi otomatis membuka WhatsApp montir terpilih dengan pesan terstruktur (nama pelanggan, kendala, singgah toko, estimasi tarif, tautan Google Maps pin lokasi mogok) — pemanggilan montir dalam satu klik.
-6. **Kendali Dinamis Singgah Toko Sparepart (Waypoint Control):**
-   - Untuk order aktif (`PENDING`/`PROSES`), montir dapat memilih **"Gunakan Stok Posko (Langsung ke Lokasi)"** (`store_id = NULL`) atau satu toko rekanan (`Posko → Toko → Titik Mogok`).
-   - Montir hanya boleh memilih toko berstatus buka; toko tutup ditolak `400`. Perubahan menaikkan `route_revision`, menghitung ulang `route_line`, `route_legs`, `total_km`, `eta_minutes`, dan `total_cost`; pelanggan melihat **banner transparansi** di kartu pelacakan. Biaya onderdil tetap dibayar sesuai nota toko dan tidak termasuk tarif jasa/jarak.
-7. **Pengelolaan Status Buka/Tutup Toko oleh Admin:**
-   - Toko sparepart memiliki `is_open` + `jam_operasional`. Admin dapat mengubah status toko via `PATCH /api/stores/:id/status` (`authenticateJWT` + `requireRole('admin')`); montir otomatis tidak dapat memilih toko tutup.
-8. **Model Monetisasi Berlangganan:**
-   - **B2B — Mitra Prioritas Pro:** paket langganan untuk mitra bengkel/montir & toko sparepart rekanan (prioritas tampilan/dispatch). Status `partner_plan: 'pro'` / `'reguler'`.
-   - **B2C — TitikKunci Pass:** langganan pelanggan yang membebaskan tarif dasar zona (hemat sesuai tarif dasar zona), diterapkan otomatis pada kalkulasi total biaya jasa & jarak.
-9. **Arsitektur Peran & Antarmuka *Adaptive Hybrid (Workshop Telemetry)*:**
-   - **Pelanggan Darurat (*Guest-First* — Tema *Clean Daylight / Workshop Concrete*):** Antarmuka terang (`#F4F4F0`) berdaya baca tinggi di luar ruangan, kartu putih tepi tajam, aksen `red-600`/`amber-600`/`emerald-600`/`zinc-900`. Font UI `Plus Jakarta Sans`; angka memakai `JetBrains Mono` via utility `metric`. Dilarang tema gelap di halaman pelanggan.
-   - **Panel Montir (*Role-Locked per Posko* — Tema *Karbon & Aspal*):** `zinc-950` latar, `zinc-900` kartu, `zinc-800` border. Posko aktif terkunci permanen ke akun montir yang login (`user.id`); tidak ada pemilih/"simulasi pindah posko", dan antrean/riwayat hanya menampilkan pesanan dengan `mechanic_id` milik posko tersebut.
-   - **Admin GIS (*Full Monitoring* — Tema *Karbon & Aspal*):** satu-satunya antarmuka yang memantau seluruh posko, toko, zona, dan pesanan lintas posko, termasuk kendali status Buka/Tutup toko.
-   - Halaman `Login` dan `Register` dikhususkan untuk pendaftaran serta akses operasional **Mechanic Dashboard** dan **Admin Monitoring**; tautan "Masuk Panel Mitra" disembunyikan bila sudah login sebagai `mechanic`/`shop`/`admin`.
-10. **Registrasi Mitra Interaktif (Leaflet + GPS + Nominatim):**
-    - Formulir mitra montir/toko memakai peta pemilih lokasi **Leaflet**: klik/geser pin, tombol **"Gunakan Lokasi Terkini"** (GPS browser), lalu alamat terisi otomatis melalui *reverse geocoding* **Nominatim (OpenStreetMap)** dan tetap bisa diedit manual.
-    - Koordinat divalidasi berada di Pulau Bangka; pin di luar 4 zona tetap disimpan dengan badge peringatan. Data mitra baru langsung masuk direktori (`mekanik`/`toko_sparepart`) dan tampil di panel Admin GIS.
+   - Jika titik berada di luar keempat zona, sistem menampilkan peringatan dan menonaktifkan tombol pemesanan.
+
+3. **Routing OSRM multi-stop dan direct**
+   - Jarak tempuh (`km`) dan estimasi waktu tiba (`mnt`) dihitung mengikuti jaringan jalan melalui **OSRM Routing Engine**. Haversine dipakai untuk menyaring kandidat posko terdekat, dengan faktor koreksi × 1,28 bila OSRM gagal merespons.
+   - Montir bisa mengambil rute **direct** (`Pos Montir → Titik Mogok`) atau **multi-stop** (`Pos Montir → Toko Sparepart Rekanan → Titik Mogok`) jika perlu membeli komponen.
+   - Hasil rute disimpan sebagai `LINESTRING` native `SRID 4326` pada kolom `route_line`, lengkap dengan `route_legs` (JSON), `total_km`, `eta_minutes`, dan `route_revision`.
+
+4. **Pemesanan tanpa akun (guest-first)**
+   - Pelanggan tidak perlu login atau registrasi. Form nama dan nomor WhatsApp awalnya kosong dan hanya terisi otomatis dari identitas perangkat yang tersimpan di `localStorage['titikkunci_customer_identity']`.
+   - Order aktif sepenuhnya dibaca dari tabel `pesanan_darurat` di MySQL, tanpa cache order di `localStorage`. Daftar pesanan disaring berdasarkan nomor WhatsApp pelanggan, dan polling memakai guard *in-flight* agar tidak terjadi penumpukan permintaan.
+
+5. **Triase WhatsApp satu klik**
+   - Setelah pesanan dibuat, montir dapat membuka chat WhatsApp pelanggan dengan pesan yang sudah tersusun: nama, kendala, rencana singgah toko, estimasi tarif, dan tautan lokasi.
+
+6. **Kendali titik singgah toko**
+   - Untuk order aktif, montir memilih **"Gunakan Stok Posko (Langsung ke Lokasi)"** (`store_id = NULL`) atau singgah ke satu toko rekanan.
+   - Toko yang sedang tutup tidak bisa dipilih. Setiap perubahan menghitung ulang `route_line`, `route_legs`, `total_km`, `eta_minutes`, `total_cost`, dan menaikkan `route_revision`; pelanggan melihat banner transparansi pada kartu pelacakan.
+   - Biaya onderdil tetap dibayar langsung ke toko sesuai nota dan tidak termasuk tarif jasa/jarak.
+
+7. **Status buka/tutup toko oleh admin**
+   - Toko sparepart memiliki `is_open` dan `jam_operasional`. Admin mengubah statusnya melalui `PATCH /api/stores/:id/status` dengan autentikasi JWT dan peran `admin`.
+
+8. **Skema langganan**
+   - **Mitra Prioritas Pro (B2B):** paket untuk bengkel/montir dan toko rekanan agar lebih diprioritaskan pada tampilan dan dispatch. Status disimpan sebagai `partner_plan: 'pro'` atau `'reguler'`.
+   - **TitikKunci Pass (B2C):** opsi langganan pelanggan yang membebaskan tarif dasar zona pada perhitungan biaya.
+
+9. **Tiga peran dengan tampilan berbeda**
+   - **Pelanggan** memakai tema terang *Clean Daylight* (`#F4F4F0`) agar nyaman dibaca di luar ruangan. Font UI `Plus Jakarta Sans`, sedangkan angka memakai `JetBrains Mono` melalui utility `metric`.
+   - **Montir** memakai tema *Karbon & Aspal* (`zinc-950`/`zinc-900`). Posko terkunci pada akun montir yang sedang login (`user.id`); tidak ada perpindahan posko, dan antrean/riwayat hanya menampilkan pesanan milik posko tersebut.
+   - **Admin GIS** memakai tema yang sama dan menjadi satu-satunya panel yang dapat memantau seluruh posko, toko, zona, serta pesanan lintas posko.
+   - Halaman `Login` dan `Register` khusus untuk mitra dan admin. Tautan "Masuk Panel Mitra" disembunyikan saat sesi `mechanic`, `shop`, atau `admin` sudah aktif.
+
+10. **Registrasi mitra lewat peta**
+    - Form mitra memakai peta Leaflet untuk memilih titik lokasi: klik peta, geser pin, atau tekan **"Gunakan Lokasi Terkini"** untuk membaca GPS.
+    - Alamat terisi otomatis dari *reverse geocoding* **Nominatim (OpenStreetMap)** dan masih bisa diedit manual.
+    - Koordinat divalidasi berada di Pulau Bangka. Titik di luar 4 zona tetap boleh disimpan, tetapi diberi badge peringatan. Data mitra baru langsung masuk direktori dan tampil di panel Admin GIS.
 
 ---
 
 ## 🗄️ Skema Data Spasial & Formula Tarif
 
-> **Database final:** `backend/database/titikkunci_db.sql` — dump phpMyAdmin dari **MySQL 8.4.3** yang sudah memuat skema + seed final (termasuk kolom Sprint 2–4) untuk tabel `mekanik`, `pelanggan`, `pesanan_darurat`, `toko_sparepart`, dan `zona_geofence`.
+Database final tersedia di `backend/database/titikkunci_db.sql`. File ini merupakan dump phpMyAdmin dari **MySQL 8.4.3** yang sudah berisi skema dan data awal (4 zona, 3 pos montir, dan 5 toko rekanan), sehingga bisa langsung diimpor.
 
-### 1. Model Basis Data Spasial (`SRID 4326`)
-Seluruh entitas geografis disimpan di MySQL sebagai **tipe geometri native** (`POINT`, `POLYGON`, `LINESTRING`) dengan standar koordinat **WGS 84 (`SRID 4326`)** — bukan kolom teks WKT:
-- **Zona Layanan (`POLYGON`):** Menyimpan batas area poligon 4 zona aktif beserta tarif dasar masing-masing zona (`base_rate`, `rate_per_km`).
-- **Pos Montir (`POINT`):** Menyimpan titik koordinat pangkalan montir, nomor WhatsApp, dan status kesiagaan (`SIAGA` / `SIBUK` / `OFFLINE`).
-- **Toko Sparepart Rekanan (`POINT`):** Menyimpan titik koordinat toko onderdil, `is_open`, dan `jam_operasional` untuk kalkulasi rute singgah (*multi-stop*) dan validasi toko buka.
-- **Tiket Darurat (`POINT`):** Menyimpan koordinat lokasi mogok pelanggan, jenis kendala, rincian jarak/tarif, status penanganan, serta snapshot rute (`route_line` **`LINESTRING`**, `route_legs` JSON, `total_km`, `eta_minutes`, `route_revision`, `waypoint_source`, `updated_at`).
+### Tipe geometri dan tabel utama
+Seluruh data geografis disimpan sebagai **tipe geometri native MySQL** (`POINT`, `POLYGON`, `LINESTRING`) dengan koordinat **WGS 84 (`SRID 4326`)**:
 
-Nilai WKT/GeoJSON selalu memakai urutan **`(longitude, latitude)`**; konversi ke `[lat, lng]` hanya dilakukan saat data diserahkan ke Leaflet. Backend membaca geometri native via `ST_AsGeoJSON`/`ST_AsText` dan menulisnya dengan `ST_GeomFromText(..., 4326)`.
+- **`zona_geofence` (`POLYGON`):** batas 4 zona layanan beserta `base_rate` dan `rate_per_km`.
+- **`mekanik` (`POINT`):** titik pos montir, nomor WhatsApp, dan status kesiagaan (`SIAGA`/`SIBUK`/`OFFLINE`).
+- **`toko_sparepart` (`POINT`):** lokasi toko, `is_open`, dan `jam_operasional` untuk keperluan rute singgah.
+- **`pesanan_darurat` (`POINT`):** lokasi mogok, data pelanggan, kendala, status, tarif, serta snapshot rute (`route_line` bertipe `LINESTRING`, `route_legs` JSON, `total_km`, `eta_minutes`, `route_revision`, `waypoint_source`, `updated_at`).
 
-**Kolom migrasi (Sprint 2–4) pada `pesanan_darurat`:** `customer_name`, `customer_phone`, `issue_type`, `notes`, `total_km`, `eta_minutes`, `route_legs`, `route_revision`, `waypoint_source`, `updated_at`, `zone_name`, `pass_active`, `pass_savings`, `base_rate_applied`, `traffic_label`, `is_road_snapped`.  
-**Kolom migrasi pada `toko_sparepart`:** `is_open`, `jam_operasional`.  
-`store_id = NULL` adalah penanda resmi "Gunakan Stok Posko (Langsung ke Lokasi)". `route_line` tetap LINESTRING SRID 4326 dengan urutan koordinat (longitude, latitude).
+Nilai WKT/GeoJSON selalu memakai urutan **`(longitude, latitude)`**. Konversi ke `[lat, lng]` hanya dilakukan saat data dikirim ke Leaflet. Backend membaca geometri dengan `ST_AsGeoJSON`/`ST_AsText` dan menulisnya melalui `ST_GeomFromText(..., 4326)`.
 
-**Migrasi inkremental (hanya bila memakai database lama):**
-1. `backend/database/migrations/2026_11_25_store_status_and_guest_order.sql` — Sprint 2: status toko & identitas pelanggan guest.
-2. `backend/database/migrations/2026_11_25_sprint3_waypoint_and_route.sql` — Sprint 3: waypoint, snapshot rute, dan revisi rute.
-3. `backend/database/migrations/2026_12_06_order_pass_and_route_metadata.sql` — Sprint 4: metadata TitikKunci Pass & rute.
+### Kolom tambahan dan migrasi
+Selain skema dasar, `pesanan_darurat` memiliki kolom `customer_name`, `customer_phone`, `issue_type`, `notes`, `total_km`, `eta_minutes`, `route_legs`, `route_revision`, `waypoint_source`, `updated_at`, `zone_name`, `pass_active`, `pass_savings`, `base_rate_applied`, `traffic_label`, dan `is_road_snapped`. Tabel `toko_sparepart` memiliki `is_open` dan `jam_operasional`.
 
-> Backend `backend/config/db.js` juga memeriksa dan menambahkan kolom yang hilang secara otomatis saat startup, sehingga database lama tetap kompatibel tanpa mengubah tipe spatial `SRID 4326`.
+`store_id = NULL` menandakan montir memakai stok posko dan langsung menuju lokasi. `route_line` tetap berupa `LINESTRING` `SRID 4326` dengan urutan koordinat (longitude, latitude).
 
-### 2. Formula Kalkulasi Tarif Transparan
+Untuk database yang dibuat dari versi lama, migrasi dapat dijalankan berurutan:
+
+1. `backend/database/migrations/2026_11_25_store_status_and_guest_order.sql` — menambahkan status toko dan identitas pelanggan tamu.
+2. `backend/database/migrations/2026_11_25_sprint3_waypoint_and_route.sql` — menambahkan data waypoint, snapshot rute, dan revisi rute.
+3. `backend/database/migrations/2026_12_06_order_pass_and_route_metadata.sql` — menambahkan metadata TitikKunci Pass dan rute.
+
+Backend juga memeriksa kolom yang belum ada saat startup (`backend/config/db.js`) dan menambahkannya otomatis, sehingga database lama tetap bisa dipakai tanpa mengubah tipe spatial `SRID 4326`.
+
+### Formula tarif
 ```text
 Total Estimasi = Tarif Dasar Zona + (Jarak Rute OSRM × Rp 3.000/km) + Biaya Jasa Kendala
 ```
-- **Tarif Dasar Zona:** Mengikuti zona tempat pin mogok berada (contoh: Zona 1 UBB & Balunijuk = `Rp 10.000`).
-- **Tarif Jarak Rute OSRM:** Dihitung berdasarkan jarak jaringan jalan aktual (`Rp 3.000/km`), termasuk tambahan jarak apabila memilih singgah ke toko sparepart.
-- **Biaya Jasa Kendala:**
-  - Ban Bocor / Kempes: `+Rp 25.000`
-  - Kelistrikan / Aki Mati: `+Rp 30.000`
-  - Rantai / Rem Rusak: `+Rp 30.000`
-  - Mesin Mogok / Busi: `+Rp 40.000`
-  - Mogok Parah (Jasa Stut): `+Rp 50.000`
-- **Biaya Fisik Sparepart:** Dibayarkan terpisah secara langsung sesuai nota resmi dari toko onderdil rekanan.
+
+- **Tarif dasar zona** mengikuti zona tempat titik mogok berada (contoh: Zona 1 UBB & Balunijuk = `Rp 10.000`).
+- **Tarif jarak** dihitung dari jarak jaringan jalan OSRM (`Rp 3.000/km`), termasuk tambahan jarak jika montir singgah ke toko.
+- **Biaya jasa kendala:**
+  - Ban bocor/kempes: `+Rp 25.000`
+  - Kelistrikan/aki mati: `+Rp 30.000`
+  - Rantai/rem rusak: `+Rp 30.000`
+  - Mesin mogok/busi: `+Rp 40.000`
+  - Mogok parah (jasa stut): `+Rp 50.000`
+- **Biaya sparepart** dibayar terpisah sesuai nota resmi dari toko rekanan.
 
 ---
 
 ## 🔌 Kontrak API Utama (`/api`)
-Seluruh komunikasi frontend–backend memakai base path `/api` (proxy Vite di `frontend/vite.config.ts` → `backend/server.js`):
-- `GET /api/health` — Health check backend.
-- `GET /api/map/initial-data` (alias `GET /api/initial-data`) — Mengambil data awal peta: 4 zona geofence, pos montir, dan toko sparepart rekanan.
-- `POST /api/emergency/nearest-mechanics` — Mencari pos montir terdekat dari koordinat mogok.
-- `POST /api/emergency/check-geofence` — Validasi koordinat terhadap 4 poligon geofence (`SRID 4326`).
-- `POST /api/orders` & `GET /api/orders/:id` — Membuat pesanan darurat baru (*Guest-First*) dan memantau status tiket aktif.
-- `GET /api/orders` — Mengambil daftar seluruh pesanan darurat (Panel Montir memfiltrasi hanya poskonya sendiri; Admin GIS melihat seluruh posko).
-- `PATCH /api/orders/:id/status` — Pembaruan progres pengerjaan oleh montir (`PENDING` → `PROSES` → `SELESAI`) atau pembatalan tiket (`BATAL`).
-- `PATCH /api/orders/:id/waypoint` — Kendali singgah toko oleh montir/admin (`authenticateJWT` + `requireRole('mechanic', 'admin')`); `store_id = NULL` = stok posko langsung. Server menghitung ulang `route_line`, `route_legs`, `total_km`, `eta_minutes`, `total_cost` dan menaikkan `route_revision`.
-- `PATCH /api/stores/:id/status` (alias dokumentasi: `PATCH /api/geospatial/stores/:id/status`) — Ubah status Buka/Tutup toko sparepart oleh admin (`authenticateJWT` + `requireRole('admin')`).
-- `PATCH /api/mechanics/:id/status` — Ubah status kesiagaan pos montir (`authenticateJWT` + `requireRole('mechanic', 'admin')`).
-- `POST /api/auth/login` & `POST /api/auth/register` — Autentikasi dan registrasi khusus mitra bengkel/montir serta admin.
-- `GET /api/auth/me` — Profil pengguna terautentikasi.
 
-> Endpoint mutasi mitra/admin memerlukan header `Authorization: Bearer <JWT>`. Token diterbitkan saat login nomor terdaftar dan disimpan frontend di `localStorage['titikkunci_token']`.
+Frontend mengakses backend melalui base path `/api`, yang diteruskan oleh proxy Vite (`frontend/vite.config.ts`) ke `backend/server.js`.
+
+- `GET /api/health` — cek status backend.
+- `GET /api/map/initial-data` (alias `GET /api/initial-data`) — data awal peta: zona, pos montir, dan toko.
+- `POST /api/emergency/nearest-mechanics` — mencari pos montir terdekat dari titik mogok.
+- `POST /api/emergency/check-geofence` — memeriksa koordinat terhadap 4 poligon geofence (`SRID 4326`).
+- `POST /api/orders` dan `GET /api/orders/:id` — membuat pesanan darurat baru dan memantau status tiket.
+- `GET /api/orders` — daftar seluruh pesanan. Panel montir menyaring hanya poskonya sendiri, sedangkan Admin GIS melihat semua posko.
+- `PATCH /api/orders/:id/status` — memperbarui progres pesanan (`PENDING` → `PROSES` → `SELESAI`) atau membatalkannya (`BATAL`).
+- `PATCH /api/orders/:id/waypoint` — mengubah titik singgah toko oleh montir/admin (`authenticateJWT` + `requireRole('mechanic', 'admin')`). `store_id = NULL` berarti memakai stok posko. Server menghitung ulang `route_line`, `route_legs`, `total_km`, `eta_minutes`, `total_cost`, dan menaikkan `route_revision`.
+- `PATCH /api/stores/:id/status` (alias `PATCH /api/geospatial/stores/:id/status`) — mengubah status buka/tutup toko oleh admin (`authenticateJWT` + `requireRole('admin')`).
+- `PATCH /api/mechanics/:id/status` — mengubah status kesiagaan pos montir (`authenticateJWT` + `requireRole('mechanic', 'admin')`).
+- `POST /api/auth/login` dan `POST /api/auth/register` — login dan registrasi mitra/admin.
+- `GET /api/auth/me` — profil pengguna yang sedang login.
+
+Endpoint mutasi mitra/admin memerlukan header `Authorization: Bearer <JWT>`. Token diterbitkan saat login nomor terdaftar dan disimpan frontend di `localStorage['titikkunci_token']`.
 
 ---
 
 ## 📂 Struktur Direktori Proyek
+
 ```text
 titikkunci-app/
 ├── backend/
-│   ├── server.js                  # Express REST API, OSRM routing, & spatial query handler
+│   ├── server.js                  # Express REST API, routing OSRM, & query spasial
 │   ├── routes/                    # authRoutes, geospatialRoutes, orderRoutes
 │   ├── controllers/               # auth, geospatial, order controllers
 │   ├── services/
-│   │   └── routingService.js      # Source of truth kalkulasi rute OSRM + tarif
+│   │   └── routingService.js      # Kalkulasi rute OSRM + tarif
 │   ├── config/
 │   │   └── db.js                  # Koneksi MySQL, auto-migrasi kolom, fallback in-memory
 │   ├── database/
-│   │   ├── titikkunci_db.sql      # Dump final MySQL 8.4.3 (skema + seed SRID 4326)
-│   │   └── migrations/            # Migrasi Sprint 2, 3, & 4
+│   │   ├── titikkunci_db.sql      # Dump final MySQL 8.4.3 (skema + data awal SRID 4326)
+│   │   └── migrations/            # Migrasi skema tambahan
 │   └── package.json
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
 │   │   │   ├── Map/
-│   │   │   │   ├── EmergencyMap.jsx      # Peta Leaflet, 4 poligon geofence, & rute multi-stop OSRM
-│   │   │   │   └── LocationPickerMap.jsx # Pemilih titik mitra interaktif (Leaflet)
-│   │   │   ├── BrandLogo.jsx             # Logo vektor SVG custom identitas Workshop Telemetry
-│   │   │   ├── Layout.jsx                # Wrapper tema Adaptive Hybrid (Daylight vs. Dark)
-│   │   │   └── Navbar.jsx                # Navigasi publik pelanggan & tautan portal mitra
+│   │   │   │   ├── EmergencyMap.jsx      # Peta Leaflet, 4 poligon geofence, & rute OSRM
+│   │   │   │   └── LocationPickerMap.jsx # Pemilih titik mitra interaktif
+│   │   │   ├── BrandLogo.jsx             # Logo vektor SVG
+│   │   │   ├── Layout.jsx                # Wrapper tema terang/gelap
+│   │   │   └── Navbar.jsx                # Navigasi publik & tautan portal mitra
 │   │   ├── context/
-│   │   │   ├── AuthContext.jsx           # Sesi JWT mitra/admin (guest-first untuk pelanggan)
-│   │   │   └── PartnerDirectoryContext.jsx # Direktori posko, toko, & zona dari backend
+│   │   │   ├── AuthContext.jsx           # Sesi JWT mitra/admin
+│   │   │   └── PartnerDirectoryContext.jsx # Direktori posko, toko, & zona
 │   │   ├── pages/
-│   │   │   ├── CustomerEmergency.jsx  # Alur pemesanan darurat Guest-First (Pelanggan)
-│   │   │   ├── MechanicDashboard.jsx  # Panel operasional terkunci per posko (Montir)
-│   │   │   ├── AdminMonitoring.jsx    # Monitoring seluruh posko, toko, & zona (Admin GIS)
-│   │   │   ├── Login.jsx              # Portal masuk khusus Mitra Montir & Admin
-│   │   │   └── Register.jsx           # Pendaftaran mitra + peta/GPS/Nominatim
+│   │   │   ├── CustomerEmergency.jsx  # Alur pemesanan darurat pelanggan
+│   │   │   ├── MechanicDashboard.jsx  # Panel montir terkunci per posko
+│   │   │   ├── AdminMonitoring.jsx    # Monitoring seluruh posko, toko, & zona
+│   │   │   ├── Login.jsx              # Login mitra montir & admin
+│   │   │   └── Register.jsx           # Registrasi mitra + peta/GPS/Nominatim
 │   │   └── services/
 │   │       └── api.js                 # Klien HTTP terpusat ke endpoint /api
 │   └── vite.config.ts                 # Proxy dev /api → http://localhost:3000
 ├── .gitignore                      # node_modules/, .env, dist/, & log tidak ikut commit
-├── AGENTS.md                       # Aturan teknis & guardrails untuk AI coding agent
 └── README.md                       # Dokumentasi proyek & arsitektur sistem
 ```
 
 ---
 
 ## 💻 Tech Stack
+
 - **Frontend:** React, Vite, Tailwind CSS, Leaflet.js, Lucide Icons
 - **Backend:** Node.js (ES Modules), Express.js, JWT (`jsonwebtoken`)
-- **Database & Spatial Engine:** MySQL 8.4 (Laragon) dengan tipe geometri native `POINT`, `POLYGON`, `LINESTRING` pada `SRID 4326`
+- **Database & Spatial Engine:** MySQL 8.4 (Laragon) dengan tipe native `POINT`, `POLYGON`, `LINESTRING` pada `SRID 4326`
 - **Layanan Geospasial:** OSRM Routing API, Nominatim Reverse Geocoding (OpenStreetMap), Ray-Casting Geofencing, Haversine Fallback
-- **Autentikasi:** Nomor WhatsApp terdaftar + token JWT (mitra/admin); pelanggan *guest-first* tanpa akun
+- **Autentikasi:** nomor WhatsApp terdaftar + token JWT untuk mitra/admin, sedangkan pelanggan memakai alur *guest-first*
 
 ---
 
-## 🔐 Akun Pengujian & Arsitektur Autentikasi
+## 🔐 Akun Pengujian & Autentikasi
 
-### 1. Akun Admin GIS & Montir Aktif
-Gunakan nomor berikut pada halaman **Login** (`?page=login`) agar dosen penguji dapat langsung masuk:
+### Akun Admin GIS dan Montir
+
+Gunakan nomor berikut pada halaman **Login** (`?page=login`) untuk mencoba aplikasi:
 
 | Peran | Nama / Posko | Nomor WhatsApp | Cara Masuk |
 |---|---|---|---|
-| **Admin GIS** | Administrator TitikKunci (Disposisi GIS) | `081100001111` | Pilih tab **Admin GIS** → masukkan nomor |
-| **Montir** | Budi Santoso (Pos Pangkalpinang) | `081368123456` | Pilih tab **Montir** → masukkan nomor |
-| **Montir** | Agus Prasetyo (Pos Selindung Baru) | `082179882211` | Pilih tab **Montir** → masukkan nomor |
-| **Montir** | Hendra Wijaya (Pos Merawang/UBB) | `085381229900` | Pilih tab **Montir** → masukkan nomor |
+| Admin GIS | Administrator TitikKunci (Disposisi GIS) | `081100001111` | Pilih tab **Admin GIS**, lalu masukkan nomor |
+| Montir | Budi Santoso (Pos Pangkalpinang) | `081368123456` | Pilih tab **Montir**, lalu masukkan nomor |
+| Montir | Agus Prasetyo (Pos Selindung Baru) | `082179882211` | Pilih tab **Montir**, lalu masukkan nomor |
+| Montir | Hendra Wijaya (Pos Merawang/UBB) | `085381229900` | Pilih tab **Montir**, lalu masukkan nomor |
 
-**Catatan akurasi data:**
-- Tiga akun montir di atas berasal dari tabel `mekanik` pada dump final `backend/database/titikkunci_db.sql`; status seed-nya `SIAGA`, `SIAGA`, dan `SIBUK` (status dapat berubah saat pengujian).
-- Akun **Admin GIS** adalah akun operator bawaan pada `backend/controllers/authController.js` (bukan baris tabel database), sehingga selalu dapat dipakai tanpa registrasi.
-- Login demo memakai nomor WhatsApp saja (tanpa password). Nomor montir harus sama persis dengan yang tersimpan di database.
+Catatan:
 
-### 2. Arsitektur Autentikasi (*Guest-First* + JWT)
-- **Pelanggan (Guest-First):** Tidak wajib membuat akun. Pelanggan cukup mengisi nama dan nomor WhatsApp; identitas perangkat disimpan di `localStorage['titikkunci_customer_identity']`, dan order aktif dibaca dari MySQL lalu disaring berdasarkan nomor tersebut. Pendekatan ini memangkas waktu pemesanan pada kondisi darurat.
-- **Mitra & Admin (JWT):** Login memakai nomor WhatsApp terdaftar. Backend memvalidasi nomor (`mekanik` untuk montir, akun operator untuk admin), lalu menerbitkan token **JWT** (`JWT_SECRET`, berlaku 7 hari). Frontend menyimpan token di `localStorage['titikkunci_token']` dan mengirimnya sebagai `Authorization: Bearer <token>` pada endpoint mutasi.
-- **Pembagian hak akses 3 peran:**
-  1. **Pelanggan:** halaman darurat publik, tanpa login.
-  2. **Montir:** `MechanicDashboard` terkunci ke `user.id` montir yang login — tidak ada perpindahan posko, dan antrean/riwayat hanya `mechanic_id` miliknya.
-  3. **Admin GIS:** `AdminMonitoring` memantau seluruh posko, toko, zona, dan pesanan, termasuk mengubah status Buka/Tutup toko.
-- Route guard di `frontend/src/App.tsx` menolak akses halaman `mechanic`/`admin` bila peran sesi tidak sesuai dan mengalihkan ke halaman Login.
+- Tiga akun montir berasal dari tabel `mekanik` pada `backend/database/titikkunci_db.sql`. Status awalnya `SIAGA`, `SIAGA`, dan `SIBUK`, tetapi bisa berubah selama pengujian.
+- Akun Admin GIS adalah akun operator bawaan di `backend/controllers/authController.js` (bukan baris tabel database), jadi selalu bisa dipakai tanpa registrasi.
+- Login demo hanya memakai nomor WhatsApp tanpa password. Nomor montir harus sama persis dengan data di database.
+
+### Alur autentikasi
+
+- **Pelanggan (guest-first):** tidak perlu akun. Nama dan nomor WhatsApp diisi saat memesan, lalu identitas perangkat disimpan di `localStorage['titikkunci_customer_identity']`. Order aktif dibaca dari MySQL dan disaring berdasarkan nomor tersebut.
+- **Mitra dan admin (JWT):** login memakai nomor WhatsApp terdaftar. Backend memvalidasi nomor montir pada tabel `mekanik` atau akun operator admin, lalu menerbitkan token JWT (`JWT_SECRET`, berlaku 7 hari). Token disimpan di `localStorage['titikkunci_token']` dan dikirim sebagai `Authorization: Bearer <token>` pada endpoint mutasi.
+- **Hak akses:** pelanggan memakai halaman darurat publik; montir terkunci pada poskonya sendiri; Admin GIS memantau seluruh posko, toko, zona, dan pesanan.
+- Route guard di `frontend/src/App.tsx` mengalihkan pengguna ke halaman Login jika peran sesi tidak sesuai.
 
 ---
 
 ## 🛠️ Cara Menjalankan Proyek di Lokal
 
 ### 1. Prasyarat
-- **Node.js** v18 atau lebih baru
-- **Laragon** dengan layanan **MySQL 8.4** aktif (mendukung geometri native `SRID 4326`)
-- Browser modern (Chrome/Edge/Firefox) dengan izin lokasi/GPS untuk fitur peta
+
+- Node.js v18 atau lebih baru
+- Laragon dengan layanan MySQL 8.4 aktif (mendukung geometri native `SRID 4326`)
+- Browser modern dengan izin lokasi/GPS untuk fitur peta
 
 ### 2. Impor Database Final
-1. Buat database baru bernama `titikkunci_db` (utf8mb4) melalui phpMyAdmin/Laragon.
-2. Impor **dump final** `backend/database/titikkunci_db.sql`. File ini sudah memuat seluruh skema, seed 4 zona geofence, 3 pos montir, 5 toko rekanan, dan kolom Sprint 2–4.
 
-   Via phpMyAdmin: pilih database → tab **Import** → pilih `backend/database/titikkunci_db.sql` → **Go**.
+1. Buat database baru bernama `titikkunci_db` dengan charset `utf8mb4` melalui phpMyAdmin atau Laragon.
 
-   Via CLI:
+2. Impor dump final `backend/database/titikkunci_db.sql`. File ini sudah berisi seluruh skema, 4 zona geofence, 3 pos montir, 5 toko rekanan, dan seluruh kolom yang dipakai aplikasi.
+
+   Melalui phpMyAdmin: pilih database → tab **Import** → pilih `backend/database/titikkunci_db.sql` → **Go**.
+
+   Melalui CLI:
+
    ```bash
    mysql -u root -p titikkunci_db < backend/database/titikkunci_db.sql
    ```
-3. *(Opsional — hanya bila memakai database lama)* jalankan migrasi inkremental secara berurutan:
+
+3. Jika memakai database lama, jalankan migrasi berikut secara berurutan:
+
    ```bash
    mysql -u root -p titikkunci_db < backend/database/migrations/2026_11_25_store_status_and_guest_order.sql
    mysql -u root -p titikkunci_db < backend/database/migrations/2026_11_25_sprint3_waypoint_and_route.sql
    mysql -u root -p titikkunci_db < backend/database/migrations/2026_12_06_order_pass_and_route_metadata.sql
    ```
-4. Backend juga memeriksa dan menambahkan kolom yang hilang otomatis saat startup, jadi database lama tetap dapat dipakai tanpa mengubah tipe spatial `SRID 4326`.
+
+4. Backend juga menambahkan kolom yang hilang secara otomatis saat startup, jadi database lama tetap bisa digunakan tanpa mengubah tipe spatial `SRID 4326`.
 
 ### 3. Konfigurasi `.env` Backend
-Buat file `backend/.env` (tidak ikut ter-commit karena sudah tercantum di `.gitignore`):
+
+Buat file `backend/.env` (tidak ikut ter-commit karena sudah ada di `.gitignore`):
+
 ```env
 PORT=3000
 DB_HOST=127.0.0.1
@@ -229,28 +258,35 @@ JWT_SECRET=ganti_dengan_secret_anda
 JWT_EXPIRES_IN=7d
 APP_URL=http://localhost:3000
 ```
-> `PORT=3000` harus sama dengan target proxy Vite (`frontend/vite.config.ts`) agar endpoint `/api` diteruskan dengan benar.
+
+> `PORT=3000` harus sama dengan target proxy Vite di `frontend/vite.config.ts` agar endpoint `/api` diteruskan dengan benar.
 
 ### 4. Jalankan Backend
+
 ```bash
 cd backend
 npm install
 npm run start
 ```
-*(Server API backend berjalan di `http://localhost:3000`; cek `http://localhost:3000/api/health`)*
+
+Server API berjalan di `http://localhost:3000`. Cek `http://localhost:3000/api/health` untuk memastikan backend aktif.
 
 ### 5. Jalankan Frontend
+
 ```bash
 cd frontend
 npm install --legacy-peer-deps
 npm run dev
 ```
-*(Aplikasi web frontend berjalan di `http://localhost:5173`)*
+
+Aplikasi web berjalan di `http://localhost:5173`.
 
 ### 6. Akses Aplikasi
-- **Pelanggan:** buka `http://localhost:5173` — form darurat langsung tampil (guest-first).
-- **Mitra/Admin:** buka `http://localhost:5173/?page=login`, pilih tab **Montir** atau **Admin GIS**, lalu masukkan nomor pada tabel akun pengujian di atas.
+
+- **Pelanggan:** buka `http://localhost:5173`; form darurat langsung tampil.
+- **Mitra/Admin:** buka `http://localhost:5173/?page=login`, pilih tab **Montir** atau **Admin GIS**, lalu masukkan nomor dari tabel akun pengujian.
 - **Build produksi (opsional):** `cd frontend && npm run build`.
 
 ---
+
 © 2026 TitikKunci GIS Team - All Rights Reserved.
