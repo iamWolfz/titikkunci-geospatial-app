@@ -1,5 +1,8 @@
 import mysql from 'mysql2/promise';
 import dotenv from 'dotenv';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import {
   calculateDistanceSphere,
   isPointInPolygon,
@@ -12,6 +15,9 @@ import {
 
 dotenv.config();
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 // Seed lama memakai [lat, lng]; entitas baru memakai {lat, lng}.
 // Seluruh konversi WKT/GeoJSON disatukan ke urutan (longitude, latitude).
 function normalizeRoutePoints(points) {
@@ -23,7 +29,7 @@ function normalizeRoutePoints(points) {
 }
 
 const dbConfig = {
-  host: process.env.DB_HOST || 'localhost',
+  host: process.env.DB_HOST || '127.0.0.1',
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
   database: process.env.DB_NAME || 'titikkunci_db',
@@ -32,6 +38,153 @@ const dbConfig = {
   connectionLimit: 10,
   queueLimit: 0,
 };
+
+const schemaFilePath = path.resolve(
+  __dirname,
+  '../../frontend/public/assets/aistudio/titikkunci_database_882da2ac.sql'
+);
+
+function detectWktAxisOrder(wkt) {
+  // Deteksi urutan koordinat dari pasangan angka pertama.
+  // Indonesia: lat ~ -2.x, lng ~ 106.x
+  const m = String(wkt).match(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/);
+  if (!m) return 'long-lat';
+  const a = Math.abs(parseFloat(m[1]));
+  const b = Math.abs(parseFloat(m[2]));
+  if (a > 90 && b <= 90) return 'long-lat'; // lng lat
+  if (a <= 90 && b > 90) return 'lat-long'; // lat lng
+  // Ambigu (keduanya <=90): aplikasi ini memakai format (lng lat).
+  return 'long-lat';
+}
+
+function normalizeSpatialSqlForMySQL84(sql) {
+  if (typeof sql !== 'string' || !/ST_GeomFromText\(/i.test(sql)) return sql;
+  let out = sql;
+
+  // Literal WKT: deteksi axis-order per statement (dump campur lat-lng & lng-lat).
+  out = out.replace(/ST_GeomFromText\(\s*'([^']+)'\s*,\s*4326\s*\)/gi, (match, wkt) => {
+    const order = detectWktAxisOrder(wkt);
+    return `ST_GeomFromText('${wkt}', 4326, 'axis-order=${order}')`;
+  });
+
+  // Parameterized WKT dari aplikasi: aplikasi selalu kirim (lng lat).
+  out = out.replace(
+    /ST_GeomFromText\(\s*\?\s*,\s*4326\s*\)/gi,
+    "ST_GeomFromText(?, 4326, 'axis-order=long-lat')"
+  );
+
+  return out;
+}
+
+function splitSqlStatements(sqlText) {
+  // Split sederhana untuk dump SQL phpMyAdmin (delimiter ';').
+  return sqlText
+    .replace(/^\uFEFF/, '')
+    .split(/;\s*(?:\r?\n|$)/)
+    .map((chunk) => {
+      // Buang baris komentar SQL (-- ...) tapi pertahankan isi statement.
+      const cleaned = chunk
+        .split(/\r?\n/)
+        .filter((line) => {
+          const trimmed = line.trim();
+          if (!trimmed) return false;
+          if (trimmed.startsWith('--')) return false;
+          return true;
+        })
+        .join('\n')
+        .trim();
+      return cleaned;
+    })
+    .filter((s) => s && s !== 'START TRANSACTION' && s !== 'COMMIT')
+    .map((s) => (s.endsWith(';') ? s : `${s};`));
+}
+
+// Kolom wajib order (Sprint 3 + metadata Pass/rute).
+// Pengecekan ini membuat server tetap kompatibel dengan database lama tanpa
+// mengubah tipe spatial SRID 4326 maupun urutan WKT (longitude latitude).
+const REQUIRED_ORDER_COLUMNS = [
+  { name: 'total_km', definition: 'DECIMAL(8,2) NULL DEFAULT NULL AFTER `total_cost`' },
+  { name: 'eta_minutes', definition: 'INT NULL DEFAULT NULL AFTER `total_km`' },
+  { name: 'route_legs', definition: 'JSON NULL AFTER `eta_minutes`' },
+  { name: 'route_revision', definition: 'INT NOT NULL DEFAULT 0 AFTER `route_legs`' },
+  { name: 'waypoint_source', definition: "VARCHAR(20) NOT NULL DEFAULT 'customer' AFTER `route_revision`" },
+  {
+    name: 'updated_at',
+    definition:
+      'TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER `created_at`',
+  },
+  { name: 'zone_name', definition: 'VARCHAR(100) NULL DEFAULT NULL' },
+  { name: 'pass_active', definition: 'TINYINT(1) NOT NULL DEFAULT 0' },
+  { name: 'pass_savings', definition: 'DECIMAL(10,2) NOT NULL DEFAULT 0' },
+  { name: 'base_rate_applied', definition: 'DECIMAL(10,2) NULL DEFAULT NULL' },
+  { name: 'traffic_label', definition: 'VARCHAR(50) NULL DEFAULT NULL' },
+  { name: 'is_road_snapped', definition: 'TINYINT(1) NOT NULL DEFAULT 0' },
+];
+
+async function ensureOrderSchemaColumns(connection) {
+  const [tables] = await connection.query("SHOW TABLES LIKE 'pesanan_darurat'");
+  if (!Array.isArray(tables) || tables.length === 0) {
+    return { updated: 0, missing: [] };
+  }
+
+  const [columns] = await connection.query(
+    `SELECT COLUMN_NAME
+       FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE()
+        AND TABLE_NAME = 'pesanan_darurat'`
+  );
+  const existing = new Set((columns || []).map((row) => row.COLUMN_NAME));
+  const missing = REQUIRED_ORDER_COLUMNS.filter((column) => !existing.has(column.name));
+
+  for (const column of missing) {
+    await connection.query(
+      `ALTER TABLE \`pesanan_darurat\` ADD COLUMN \`${column.name}\` ${column.definition}`
+    );
+  }
+
+  if (missing.length > 0) {
+    console.log(
+      `[DB] Kolom pesanan_darurat ditambahkan otomatis: ${missing
+        .map((column) => column.name)
+        .join(', ')}`
+    );
+  }
+
+  return { updated: missing.length, missing: missing.map((column) => column.name) };
+}
+
+async function initializeSchemaIfNeeded(connection) {
+  const [tables] = await connection.query("SHOW TABLES LIKE 'mekanik'");
+  if (Array.isArray(tables) && tables.length > 0) {
+    return { initialized: false, reason: 'tables_exist' };
+  }
+
+  if (!fs.existsSync(schemaFilePath)) {
+    console.warn('[DB] Schema SQL tidak ditemukan:', schemaFilePath);
+    return { initialized: false, reason: 'schema_not_found' };
+  }
+
+  const sqlText = fs.readFileSync(schemaFilePath, 'utf8');
+  const statements = splitSqlStatements(sqlText);
+  let executed = 0;
+
+  for (const statement of statements) {
+    let cleaned = statement.trim();
+    if (!cleaned || cleaned === ';') continue;
+    // Lewati directive SET/transaction dari dump; kita hanya butuh skema+data.
+    if (/^(SET|START TRANSACTION|COMMIT)\b/i.test(cleaned.replace(/;$/, '').trim())) continue;
+    // Lewati komentar blok versi MySQL conditional kosong.
+    if (/^\/\*![0-9]+\s*SET\b/i.test(cleaned) && !/\bCREATE\b|\bINSERT\b|\bALTER\b|\bDROP\b/i.test(cleaned)) continue;
+
+    // MySQL 8.4 SRID 4326 default axis-order lat-long; normalisasi sesuai WKT aktual.
+    cleaned = normalizeSpatialSqlForMySQL84(cleaned);
+
+    await connection.query(cleaned);
+    executed += 1;
+  }
+
+  return { initialized: true, executed, schemaFilePath };
+}
 
 // Seed dataset extracted from titikkunci_database.sql
 const inMemoryData = {
@@ -189,16 +342,124 @@ try {
  * Tests connection to MySQL database with spatial extension check
  */
 export async function testConnection() {
-  if (!rawPool) return false;
-  try {
+  if (!rawPool) {
+    console.warn('[DB] MySQL pool belum terinisialisasi. Fallback ke In-Memory Spatial Engine.');
+    isConnectedToRealMySQL = false;
+    return false;
+  }
+
+  const connectAndVerify = async () => {
     const connection = await rawPool.getConnection();
-    const [rows] = await connection.query("SELECT VERSION() AS version, ST_AsText(ST_GeomFromText('POINT(0 0)', 4326)) AS spatial_test");
-    connection.release();
-    isConnectedToRealMySQL = true;
-    console.log('Connected to MySQL Spatial database:', rows[0]?.version);
-    return true;
+    try {
+      // Pastikan skema tersedia (berguna saat DB baru dibuat / tabel belum ada).
+      try {
+        const initResult = await initializeSchemaIfNeeded(connection);
+        if (initResult?.initialized) {
+          console.log(
+            `[DB] Skema diinisialisasi dari SQL (${initResult.executed} statement): ${initResult.schemaFilePath}`
+          );
+        }
+      } catch (schemaError) {
+        console.warn(
+          '[DB] Gagal inisialisasi skema otomatis:',
+          schemaError.code || schemaError.name,
+          '-',
+          schemaError.message
+        );
+      }
+
+      try {
+        await ensureOrderSchemaColumns(connection);
+      } catch (schemaError) {
+        console.warn(
+          '[DB] Gagal memastikan kolom pesanan_darurat:',
+          schemaError.code || schemaError.name,
+          '-',
+          schemaError.message
+        );
+      }
+
+      const [rows] = await connection.query(
+        "SELECT VERSION() AS version, ST_AsText(ST_GeomFromText('POINT(0 0)', 4326)) AS spatial_test"
+      );
+      isConnectedToRealMySQL = true;
+      console.log('[DB] Connected to MySQL Spatial database:', rows[0]?.version);
+      return true;
+    } finally {
+      connection.release();
+    }
+  };
+
+  try {
+    return await connectAndVerify();
   } catch (error) {
-    console.info('MySQL host not reachable on ' + dbConfig.host + ':' + dbConfig.port + '. Utilizing active In-Memory Spatial Engine matching MySQL 8.0 schema.');
+    // Tampilkan detail asli agar penyebab gagal koneksi terlihat jelas.
+    console.error('[DB] Koneksi MySQL gagal sebelum fallback.');
+    console.error('[DB] Detail error:', {
+      code: error.code,
+      errno: error.errno,
+      sqlState: error.sqlState,
+      message: error.message,
+      host: dbConfig.host,
+      port: dbConfig.port,
+      user: dbConfig.user,
+      database: dbConfig.database,
+    });
+
+    // Jika database belum ada, buat otomatis lalu coba lagi.
+    if (error.code === 'ER_BAD_DB_ERROR') {
+      let bootstrapConnection;
+      try {
+        console.warn(`[DB] Database "${dbConfig.database}" belum ada. Mencoba membuat otomatis...`);
+        bootstrapConnection = await mysql.createConnection({
+          host: dbConfig.host,
+          port: dbConfig.port,
+          user: dbConfig.user,
+          password: dbConfig.password,
+          multipleStatements: true,
+        });
+        await bootstrapConnection.query(
+          `CREATE DATABASE IF NOT EXISTS \`${dbConfig.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`
+        );
+        console.log(`[DB] Database "${dbConfig.database}" berhasil dibuat/dipastikan ada.`);
+
+        // Inisialisasi skema pada DB baru.
+        await bootstrapConnection.query(`USE \`${dbConfig.database}\``);
+        const initResult = await initializeSchemaIfNeeded(bootstrapConnection);
+        if (initResult?.initialized) {
+          console.log(
+            `[DB] Skema diinisialisasi dari SQL (${initResult.executed} statement): ${initResult.schemaFilePath}`
+          );
+        } else {
+          console.log('[DB] Inisialisasi skema dilewati:', initResult?.reason || 'unknown');
+        }
+
+        await bootstrapConnection.end();
+        bootstrapConnection = null;
+
+        // Coba koneksi ulang dengan pool utama (yang menunjuk ke database target).
+        return await connectAndVerify();
+      } catch (bootstrapError) {
+        console.error('[DB] Gagal membuat/menginisialisasi database otomatis.');
+        console.error('[DB] Detail bootstrap error:', {
+          code: bootstrapError.code,
+          errno: bootstrapError.errno,
+          sqlState: bootstrapError.sqlState,
+          message: bootstrapError.message,
+        });
+        if (bootstrapConnection) {
+          try {
+            await bootstrapConnection.end();
+          } catch (_) {
+            // ignore close error
+          }
+        }
+      }
+    }
+
+    console.warn(
+      `[DB] Fallback ke In-Memory Spatial Engine (MySQL tidak terpakai). host=${dbConfig.host} port=${dbConfig.port} db=${dbConfig.database}`
+    );
     isConnectedToRealMySQL = false;
     return false;
   }
@@ -209,13 +470,12 @@ export async function testConnection() {
  */
 export const pool = {
   async query(sql, params = []) {
-    // If real MySQL is connected, execute directly
+    // In-memory HANYA dipakai jika koneksi MySQL benar-benar tidak tersedia.
+    // Saat MySQL terhubung, error kolom/sintaks/tipe wajib diteruskan ke controller
+    // agar API mengembalikan HTTP 500 yang jelas, bukan sukses palsu.
     if (isConnectedToRealMySQL && rawPool) {
-      try {
-        return await rawPool.query(sql, params);
-      } catch (err) {
-        console.warn('Query failed on MySQL, evaluating fallback:', err.message);
-      }
+      const normalizedSql = normalizeSpatialSqlForMySQL84(sql);
+      return rawPool.query(normalizedSql, params);
     }
 
     // In-Memory Spatial Engine executing queries seamlessly matching MySQL ST_* functions
@@ -238,8 +498,13 @@ function executeInMemoryQuery(sql, params) {
   const normalized = sql.replace(/\s+/g, ' ').trim();
 
   // 1. Initial Map Data: mekanik
+  // Mendukung query baru `SELECT mechanic_id AS id, full_name AS name, ... FROM mekanik`.
   if (normalized.includes('FROM mekanik') && !normalized.includes('WHERE')) {
     const rows = inMemoryData.mekanik.map((m) => ({
+      id: m.mechanic_id,
+      name: m.full_name,
+      phone: m.phone_number,
+      status: m.status_active,
       mechanic_id: m.mechanic_id,
       full_name: m.full_name,
       phone_number: m.phone_number,
@@ -260,6 +525,8 @@ function executeInMemoryQuery(sql, params) {
       sourceStores = sourceStores.filter((s) => Number(s.store_id) === storeId);
     }
     const rows = sourceStores.map((s) => ({
+      id: s.store_id,
+      name: s.store_name,
       store_id: s.store_id,
       store_name: s.store_name,
       address: s.address,
@@ -345,7 +612,9 @@ function executeInMemoryQuery(sql, params) {
   if (normalized.startsWith('INSERT INTO pesanan_darurat')) {
     // params: [user_id, mechanic_id, store_id, incidentPointWkt, routeWkt, total_cost,
     //          customer_name, customer_phone, issue_type, notes,
-    //          total_km, eta_minutes, route_legs]
+    //          total_km, eta_minutes, route_legs,
+    //          zone_name, pass_active, pass_savings, base_rate_applied,
+    //          traffic_label, is_road_snapped]
     const userId = Number(params[0]);
     const mechanicId = Number(params[1]);
     const storeId = params[2] ? Number(params[2]) : null;
@@ -366,6 +635,14 @@ function executeInMemoryQuery(sql, params) {
         routeLegs = null;
       }
     }
+    const zoneName = params[13] || null;
+    const passActive = params[14] === true || params[14] === 1 || params[14] === '1';
+    const passSavings = params[15] === null || params[15] === undefined ? 0 : Number(params[15]);
+    const baseRateApplied =
+      params[16] === null || params[16] === undefined ? null : Number(params[16]);
+    const trafficLabel = params[17] || null;
+    const isRoadSnapped =
+      params[18] === true || params[18] === 1 || params[18] === '1';
 
     const newOrderId = inMemoryData.pesanan_darurat.length + 1;
     const newOrder = {
@@ -389,6 +666,12 @@ function executeInMemoryQuery(sql, params) {
       order_status: 'PENDING',
       issue_type: issueType,
       notes,
+      zone_name: zoneName,
+      pass_active: passActive,
+      pass_savings: Number.isFinite(passSavings) ? passSavings : 0,
+      base_rate_applied: Number.isFinite(baseRateApplied) ? baseRateApplied : null,
+      traffic_label: trafficLabel,
+      is_road_snapped: isRoadSnapped,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -443,7 +726,17 @@ function executeInMemoryQuery(sql, params) {
         mechanic_name: mechanic.full_name,
         mechanic_phone: mechanic.phone_number,
         store_name: store ? store.store_name : null,
+        store_address: store ? store.address : null,
         store_is_open: store ? store.is_open : undefined,
+        zone_name: o.zone_name || null,
+        pass_active: Boolean(o.pass_active),
+        pass_savings: Number(o.pass_savings || 0),
+        base_rate_applied:
+          o.base_rate_applied === null || o.base_rate_applied === undefined
+            ? null
+            : Number(o.base_rate_applied),
+        traffic_label: o.traffic_label || null,
+        is_road_snapped: Boolean(o.is_road_snapped),
         incident_lat: o.incident_lat,
         incident_lng: o.incident_lng,
         incident_geojson: JSON.stringify({ type: 'Point', coordinates: [o.incident_lng, o.incident_lat] }),
@@ -494,6 +787,15 @@ function executeInMemoryQuery(sql, params) {
     }
     order.total_cost = Number(params[5]);
     order.route_revision = Number(params[6]);
+    order.zone_name = params[7] || order.zone_name || null;
+    order.pass_active = params[8] === true || params[8] === 1 || params[8] === '1';
+    order.pass_savings =
+      params[9] === null || params[9] === undefined ? 0 : Number(params[9]);
+    order.base_rate_applied =
+      params[10] === null || params[10] === undefined ? null : Number(params[10]);
+    order.traffic_label = params[11] || null;
+    order.is_road_snapped =
+      params[12] === true || params[12] === 1 || params[12] === '1';
     order.waypoint_source = 'mechanic';
     order.updated_at = new Date().toISOString();
     return [{ affectedRows: 1 }];

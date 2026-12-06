@@ -3,73 +3,8 @@ import { authAPI } from '../services/api.js';
 
 const AuthContext = createContext(null);
 
-// Master Data Akun Bawaan Koridor Balunijuk UBB - Pangkalpinang (Sinkron dengan DB)
-const PRESET_ACCOUNTS = {
-  customer: [
-    {
-      id: 1,
-      role: 'customer',
-      full_name: 'Rizky Pratama (Mahasiswa UBB)',
-      phone_number: '081278901234',
-    },
-  ],
-  mechanic: [
-    {
-      id: 1,
-      role: 'mechanic',
-      full_name: 'Pos Montir 1 - Balunijuk UBB (BSM)',
-      phone_number: '081271829301',
-      status_active: 'SIAGA',
-    },
-    {
-      id: 2,
-      role: 'mechanic',
-      full_name: 'Pos Montir 2 - Selindung Baru (Wong Kito)',
-      phone_number: '081368904412',
-      status_active: 'SIAGA',
-    },
-    {
-      id: 3,
-      role: 'mechanic',
-      full_name: 'Pos Montir 3 - Gabek Dua (Ahiung)',
-      phone_number: '082175261096',
-      status_active: 'SIAGA',
-    },
-    {
-      id: 4,
-      role: 'mechanic',
-      full_name: 'Pos Montir 4 - Pangkalpinang Pusat (Adil)',
-      phone_number: '081274996753',
-      status_active: 'SIAGA',
-    },
-  ],
-  admin: [
-    {
-      id: 999,
-      role: 'admin',
-      full_name: 'Admin Dispatch GIS Bangka',
-      phone_number: '081100001111',
-    },
-  ],
-};
-
 function normalizeDigits(phone) {
   return String(phone || '').replace(/\D/g, '');
-}
-
-// Migrasi otomatis akun pelanggan lama yang nomornya sempat bentrok dengan Pos Montir 1
-function sanitizeCachedUser(parsedUser) {
-  if (!parsedUser || typeof parsedUser !== 'object') return null;
-  if (
-    parsedUser.role === 'customer' &&
-    normalizeDigits(parsedUser.phone_number) === '081271829301'
-  ) {
-    return {
-      ...parsedUser,
-      phone_number: '081278901234',
-    };
-  }
-  return parsedUser;
 }
 
 export const AuthProvider = ({ children }) => {
@@ -78,12 +13,12 @@ export const AuthProvider = ({ children }) => {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        return sanitizeCachedUser(parsed);
+        return parsed && typeof parsed === 'object' ? parsed : null;
       } catch (e) {
         return null;
       }
     }
-    // Guest-First: pelanggan publik tidak di-auto-login sebagai akun demo
+    // Guest-First: pelanggan publik tidak di-auto-login sebagai akun simulasi.
     return null;
   });
 
@@ -110,45 +45,28 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await authAPI.login({ phone_number: cleanPhone, role });
       const { user: userData, token: jwtToken } = response.data;
-      const cleanUser = sanitizeCachedUser(userData);
-      setUser(cleanUser);
+      if (!userData || !jwtToken) {
+        return {
+          success: false,
+          message: 'Server tidak mengembalikan sesi JWT yang valid.',
+        };
+      }
+      setUser(userData);
       setToken(jwtToken);
-      return { success: true, user: cleanUser };
+      return { success: true, user: userData };
     } catch (error) {
-      const presetPool = PRESET_ACCOUNTS[role] || [];
-      const matchedPreset = presetPool.find(
-        (acc) => normalizeDigits(acc.phone_number) === cleanPhone
-      );
-      if (matchedPreset) {
-        setUser(matchedPreset);
-        setToken(`local_token_${role}_${matchedPreset.id}`);
-        return { success: true, user: matchedPreset };
-      }
-
-      if (role === 'customer') {
-        const localUsers = JSON.parse(
-          localStorage.getItem('titikkunci_registered_users') || '[]'
-        );
-        const matchedLocal = localUsers.find(
-          (acc) => normalizeDigits(acc.phone_number) === cleanPhone
-        );
-        if (matchedLocal) {
-          setUser(matchedLocal);
-          setToken(`local_token_customer_${matchedLocal.id}`);
-          return { success: true, user: matchedLocal };
-        }
-      }
-
       const message =
         error.response?.data?.message ||
-        'Nomor telepon belum terdaftar untuk peran tersebut.';
+        (error.code === 'ECONNABORTED'
+          ? 'Server backend tidak merespons (timeout). Pastikan backend aktif.'
+          : 'Nomor telepon belum terdaftar untuk peran tersebut.');
       return { success: false, message };
     } finally {
       setLoading(false);
     }
   };
 
-  const register = async (fullName, phoneNumber, partnerType = 'mechanic', location = {}) => {
+  const register = async (fullName, phoneNumber, partnerType = 'mechanic', location = {}, partnerPlan = 'reguler') => {
     setLoading(true);
     const cleanPhone = normalizeDigits(phoneNumber);
     const role = partnerType === 'shop' ? 'shop' : 'mechanic';
@@ -158,6 +76,7 @@ export const AuthProvider = ({ children }) => {
         full_name: fullName.trim(),
         phone_number: cleanPhone,
         partner_type: partnerType,
+        partner_plan: partnerPlan,
         location,
       });
       const { user: userData, token: jwtToken } = response.data;
@@ -165,31 +84,29 @@ export const AuthProvider = ({ children }) => {
       setToken(jwtToken);
       return { success: true, user: userData };
     } catch (error) {
+      // Jangan buat akun lokal palsu saat backend merespons error (mis. 404/409/500).
+      // Fallback lokal hanya untuk kondisi backend benar-benar tidak bisa dihubungi.
       if (!error.response) {
-        const newLocalUser = {
-          id: Date.now(),
-          role,
-          full_name: fullName.trim(),
-          phone_number: cleanPhone,
-          address: location.address || '',
-          lat: location.lat,
-          lng: location.lng,
-          status_active: role === 'mechanic' ? 'SIAGA' : undefined,
-        };
-        const existing = JSON.parse(
-          localStorage.getItem('titikkunci_registered_users') || '[]'
-        );
-        localStorage.setItem(
-          'titikkunci_registered_users',
-          JSON.stringify([...existing, newLocalUser])
-        );
-        setUser(newLocalUser);
-        setToken(`local_token_${role}_${newLocalUser.id}`);
-        return { success: true, user: newLocalUser };
+        const isTimeout = error?.code === 'ECONNABORTED';
+        const message = isTimeout
+          ? 'Server backend tidak merespons (timeout). Pastikan backend aktif lalu coba lagi.'
+          : 'Tidak dapat terhubung ke server backend. Pastikan backend TitikKunci berjalan.';
+        return { success: false, message };
       }
 
+      const data = error.response?.data;
+      const backendMessage =
+        (data && typeof data === 'object' && data.message) ||
+        (typeof data === 'string' && !data.trim().startsWith('<') ? data : null);
+
+      const status = error.response?.status;
       const message =
-        error.response?.data?.message || 'Gagal mendaftar akun mitra.';
+        backendMessage ||
+        (status === 404
+          ? 'Endpoint pendaftaran tidak ditemukan (404). Pastikan server backend aktif dan route /api/auth/register tersedia.'
+          : status
+          ? `Pendaftaran gagal (HTTP ${status}).`
+          : 'Gagal mendaftar akun mitra.');
       return { success: false, message };
     } finally {
       setLoading(false);
@@ -205,32 +122,34 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('titikkunci_token');
   };
 
-  const quickSwitch = async (newRole, phone, name, customId = null) => {
-    const resolvedId =
-      customId !== null ? Number(customId) : newRole === 'admin' ? 999 : 1;
-
-    const updated = sanitizeCachedUser({
-      id: resolvedId,
-      role: newRole,
-      full_name: name,
-      phone_number: normalizeDigits(phone),
-      status_active: newRole === 'mechanic' ? 'SIAGA' : undefined,
-    });
-    setUser(updated);
-    setToken(`demo_token_${newRole}_${resolvedId}`);
-
-    // Saat backend aktif, tukar token demo dengan JWT asli agar aksi Admin
-    // (mis. toggle status toko) tetap tersimpan di database.
+  // Ganti peran/akun selalu memakai JWT asli dari backend. Tidak ada token demo
+  // atau identitas lokal yang dipalsukan saat backend menolak.
+  const quickSwitch = async (newRole, phone) => {
+    setLoading(true);
     try {
       const response = await authAPI.login({
         phone_number: normalizeDigits(phone),
         role: newRole,
       });
-      if (response.data?.token) {
-        setToken(response.data.token);
+      const { user: userData, token: jwtToken } = response.data || {};
+      if (!userData || !jwtToken) {
+        return {
+          success: false,
+          message: 'Server tidak mengembalikan sesi JWT yang valid.',
+        };
       }
-    } catch (e) {
-      // Backend offline — token demo lokal tetap dipakai.
+      setUser(userData);
+      setToken(jwtToken);
+      return { success: true, user: userData };
+    } catch (error) {
+      return {
+        success: false,
+        message:
+          error.response?.data?.message ||
+          'Gagal masuk. Pastikan akun mitra terdaftar di backend.',
+      };
+    } finally {
+      setLoading(false);
     }
   };
 

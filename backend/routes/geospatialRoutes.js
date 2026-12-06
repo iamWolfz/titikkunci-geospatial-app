@@ -12,11 +12,18 @@ const router = express.Router();
 
 // GIS & Map Endpoints
 router.get('/map/initial-data', getInitialMapData);
+// Alias kompatibilitas untuk klien lama.
+router.get('/initial-data', getInitialMapData);
 router.post('/emergency/nearest-mechanics', getNearestMechanics);
 router.post('/emergency/check-geofence', checkGeofence);
 
-// Mechanic status toggle
-router.patch('/mechanics/:id/status', updateMechanicStatus);
+// Mechanic status toggle (wajib JWT asli + peran mitra/admin)
+router.patch(
+  '/mechanics/:id/status',
+  authenticateJWT,
+  requireRole('mechanic', 'admin'),
+  updateMechanicStatus
+);
 
 // Store status toggle (Admin GIS only)
 router.patch(

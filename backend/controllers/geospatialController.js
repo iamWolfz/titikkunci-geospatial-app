@@ -105,107 +105,11 @@ export const MASTER_ZONES = [
   boundary_wkt: buildClosedWktPolygon(z.coords),
 }));
 
-// Master 6 Pos Bengkel Motor Roda Dua
-const MASTER_MECHANICS = [
-  {
-    id: 1,
-    name: 'Pos Montir 1 - Balunijuk UBB (BSM)',
-    zone: 'Zona 1 - Kampus UBB & Balunijuk',
-    phone: '0812-7182-9301',
-    status: 'SIAGA',
-    lat: -2.064500,
-    lng: 106.074100,
-  },
-  {
-    id: 2,
-    name: 'Pos Montir 2 - Selindung Baru (Wong Kito)',
-    zone: 'Zona 2 - Koridor Utara (Selindung - Gabek)',
-    phone: '0813-6890-4412',
-    status: 'SIAGA',
-    lat: -2.097500,
-    lng: 106.108200,
-  },
-  {
-    id: 3,
-    name: 'Pos Montir 3 - Gabek Dua (Ahiung)',
-    zone: 'Zona 2 - Koridor Utara (Selindung - Gabek)',
-    phone: '0821-7526-1096',
-    status: 'SIAGA',
-    lat: -2.099000,
-    lng: 106.109500,
-  },
-  {
-    id: 4,
-    name: 'Pos Montir 4 - Pusat Kota Tamansari (Adil)',
-    zone: 'Zona 3 - Pusat Kota (Tamansari - Rangkui - Gerunggang)',
-    phone: '0812-7499-6753',
-    status: 'SIAGA',
-    lat: -2.124000,
-    lng: 106.111500,
-  },
-  {
-    id: 5,
-    name: 'Pos Montir 5 - Kacang Pedang Gerunggang (Jaya Motor)',
-    zone: 'Zona 3 - Pusat Kota (Tamansari - Rangkui - Gerunggang)',
-    phone: '0852-6741-8820',
-    status: 'SIAGA',
-    lat: -2.118500,
-    lng: 106.098500,
-  },
-  {
-    id: 6,
-    name: 'Pos Montir 6 - Semabung & Bukit Intan (Sumber Rezeki Motor)',
-    zone: 'Zona 4 - Koridor Timur & Selatan (Semabung - Bukit Intan - Air Itam)',
-    phone: '0813-7319-4508',
-    status: 'SIAGA',
-    lat: -2.141500,
-    lng: 106.134500,
-  },
-];
-
-// Master 4 Toko Sparepart Motor Rekanan
-const MASTER_STORES = [
-  {
-    id: 1,
-    name: 'Toko Sparepart Balunijuk (Ko Afong)',
-    address: 'Jl. Raya Balunijuk (Depan Apotik Fikri)',
-    lat: -2.064200,
-    lng: 106.073000,
-    is_open: true,
-    jam_operasional: '08:00 - 20:00 WIB',
-  },
-  {
-    id: 2,
-    name: 'Honda Babel Partshop Selindung',
-    address: 'Jl. Raya Pangkalpinang - Sungailiat',
-    lat: -2.098200,
-    lng: 106.107800,
-    is_open: true,
-    jam_operasional: '08:00 - 20:00 WIB',
-  },
-  {
-    id: 3,
-    name: 'Sumber Jaya Motor (Onderdil Pusat Kota)',
-    address: 'Jl. Masjid Jamik / Tamansari, Pusat Kota Pangkalpinang',
-    lat: -2.126500,
-    lng: 106.113500,
-    is_open: true,
-    jam_operasional: '08:00 - 20:00 WIB',
-  },
-  {
-    id: 4,
-    name: 'Cahaya Jaya Motor Semabung',
-    address: 'Jl. Depati Hamzah No.3A, Semabung Baru',
-    lat: -2.138500,
-    lng: 106.128000,
-    is_open: true,
-    jam_operasional: '08:00 - 20:00 WIB',
-  },
-];
-
-// State in-memory untuk sinkronisasi cepat saat MySQL tidak aktif
-let memoryMechanics = MASTER_MECHANICS.map((m) => ({ ...m }));
-let memoryStores = MASTER_STORES.map((s) => ({ ...s }));
+// State in-memory untuk sinkronisasi cepat saat MySQL tidak aktif.
+// Tidak ada lagi data master hardcoded: sumber tunggal adalah tabel `mekanik`
+// dan `toko_sparepart` (fallback in-memory ada di config/db.js).
+let memoryMechanics = [];
+let memoryStores = [];
 
 function calculateHaversineKm(lat1, lon1, lat2, lon2) {
   const R = 6371;
@@ -255,71 +159,51 @@ async function safeDbQuery(sql, params = []) {
   return null;
 }
 
+// Normalisasi hasil query agar tetap kompatibel dengan alias SQL baru
+// (`mechanic_id AS id`) maupun fallback in-memory yang memakai nama kolom asli.
 function normalizeMechanicRow(row) {
   if (!row) return null;
+  const id = Number(row.id ?? row.mechanic_id);
+  if (!Number.isFinite(id)) return null;
+  const lat = Number(row.lat ?? row.latitude);
+  const lng = Number(row.lng ?? row.longitude);
   return {
-    ...row,
-    id: row.id ?? row.mechanic_id,
-    name: row.name ?? row.full_name,
-    phone: row.phone ?? row.phone_number,
-    status: row.status ?? row.status_active,
+    id,
+    name: row.name ?? row.full_name ?? 'Pos Montir',
+    phone: row.phone ?? row.phone_number ?? '',
+    status: row.status ?? row.status_active ?? 'SIAGA',
+    lat: Number.isFinite(lat) ? lat : null,
+    lng: Number.isFinite(lng) ? lng : null,
   };
-}
-
-function mergeMechanicsWithMaster(dbRows) {
-  const dbMap = new Map(
-    (Array.isArray(dbRows) ? dbRows : [])
-      .map(normalizeMechanicRow)
-      .filter(Boolean)
-      .map((r) => [Number(r.id), r])
-  );
-  const memMap = new Map(memoryMechanics.map((m) => [Number(m.id), m]));
-
-  return MASTER_MECHANICS.map((master) => {
-    const dbItem = dbMap.get(Number(master.id));
-    const memItem = memMap.get(Number(master.id));
-    return {
-      ...master,
-      status: dbItem?.status || memItem?.status || master.status,
-    };
-  });
 }
 
 function normalizeStoreRow(row) {
   if (!row) return null;
+  const id = Number(row.id ?? row.store_id);
+  if (!Number.isFinite(id)) return null;
+  const lat = Number(row.lat ?? row.latitude);
+  const lng = Number(row.lng ?? row.longitude);
   const rawIsOpen = row.is_open;
   return {
-    ...row,
-    id: row.id ?? row.store_id,
-    name: row.name ?? row.store_name,
+    id,
+    name: row.name ?? row.store_name ?? 'Toko Sparepart',
+    address: row.address ?? '',
     is_open:
       rawIsOpen === undefined || rawIsOpen === null
-        ? undefined
-        : rawIsOpen === true || rawIsOpen === 1,
+        ? true
+        : rawIsOpen === true || rawIsOpen === 1 || rawIsOpen === '1',
+    jam_operasional: row.jam_operasional ?? '08:00 - 20:00 WIB',
+    lat: Number.isFinite(lat) ? lat : null,
+    lng: Number.isFinite(lng) ? lng : null,
   };
 }
 
-function mergeStoresWithMaster(dbRows) {
-  const memMap = new Map(memoryStores.map((s) => [Number(s.id), s]));
-  const dbMap = new Map(
-    (Array.isArray(dbRows) ? dbRows : [])
-      .map(normalizeStoreRow)
-      .filter(Boolean)
-      .map((r) => [Number(r.id), r])
-  );
+function mapMechanicRows(rows) {
+  return (Array.isArray(rows) ? rows : []).map(normalizeMechanicRow).filter(Boolean);
+}
 
-  return MASTER_STORES.map((master) => {
-    const dbItem = dbMap.get(Number(master.id));
-    const memItem = memMap.get(Number(master.id));
-    const statusSource = dbItem?.is_open !== undefined ? dbItem : memItem;
-    return {
-      ...master,
-      is_open:
-        statusSource?.is_open !== undefined ? statusSource.is_open : master.is_open,
-      jam_operasional:
-        statusSource?.jam_operasional || master.jam_operasional,
-    };
-  });
+function mapStoreRows(rows) {
+  return (Array.isArray(rows) ? rows : []).map(normalizeStoreRow).filter(Boolean);
 }
 
 // ============================================================================
@@ -327,35 +211,57 @@ function mergeStoresWithMaster(dbRows) {
 // ============================================================================
 export const getInitialMapData = async (req, res) => {
   try {
-    const dbMechs = await safeDbQuery('SELECT * FROM mechanics');
-    const dbStores = await safeDbQuery(
-      'SELECT store_id AS id, store_name AS name, is_open, jam_operasional FROM toko_sparepart'
-    );
+    const [dbMechs, dbStores] = await Promise.all([
+      safeDbQuery(
+        `SELECT mechanic_id AS id, full_name AS name, phone_number AS phone,
+                status_active AS status,
+                ST_Latitude(current_location) AS lat,
+                ST_Longitude(current_location) AS lng
+         FROM mekanik`
+      ),
+      safeDbQuery(
+        `SELECT store_id AS id, store_name AS name, address, is_open, jam_operasional,
+                ST_Latitude(location) AS lat,
+                ST_Longitude(location) AS lng
+         FROM toko_sparepart`
+      ),
+    ]);
 
-    const mechanics = mergeMechanicsWithMaster(dbMechs);
-    const stores = mergeStoresWithMaster(dbStores);
-    const zones = MASTER_ZONES;
+    // Sumber tunggal = tabel DB. Fallback in-memory hanya dipakai bila query
+    // benar-benar tidak tersedia (safeDbQuery mengembalikan null).
+    const mechanics = dbMechs === null ? memoryMechanics : mapMechanicRows(dbMechs);
+    const stores = dbStores === null ? memoryStores : mapStoreRows(dbStores);
 
     memoryMechanics = mechanics.map((m) => ({ ...m }));
     memoryStores = stores.map((s) => ({ ...s }));
+
+    const meta = {
+      source: dbMechs !== null || dbStores !== null ? 'database' : 'in-memory',
+      generated_at: new Date().toISOString(),
+    };
 
     return res.status(200).json({
       success: true,
       data: {
         mechanics,
         stores,
-        zones,
+        zones: MASTER_ZONES,
+        meta,
       },
+      meta,
     });
   } catch (error) {
     console.error('Error getInitialMapData:', error);
+    const meta = { source: 'error', generated_at: new Date().toISOString() };
     return res.status(200).json({
       success: true,
       data: {
         mechanics: memoryMechanics,
         stores: memoryStores,
         zones: MASTER_ZONES,
+        meta,
       },
+      meta,
     });
   }
 };
@@ -375,12 +281,20 @@ export const getNearestMechanics = async (req, res) => {
       });
     }
 
-    const dbMechs = await safeDbQuery('SELECT * FROM mechanics');
-    const allMechanics = mergeMechanicsWithMaster(dbMechs);
+    const dbMechs = await safeDbQuery(
+      `SELECT mechanic_id AS id, full_name AS name, phone_number AS phone,
+              status_active AS status,
+              ST_Latitude(current_location) AS lat,
+              ST_Longitude(current_location) AS lng
+       FROM mekanik`
+    );
+    const allMechanics =
+      dbMechs === null ? memoryMechanics : mapMechanicRows(dbMechs);
     const siagaPool = allMechanics.filter((m) => m.status === 'SIAGA');
     const pool = siagaPool.length > 0 ? siagaPool : allMechanics;
 
     const ranked = pool
+      .filter((m) => Number.isFinite(Number(m.lat)) && Number.isFinite(Number(m.lng)))
       .map((m) => {
         const straightKm = calculateHaversineKm(lat, lng, Number(m.lat), Number(m.lng));
         const estimatedRoadKm = parseFloat((straightKm * 1.25).toFixed(2));
@@ -479,10 +393,10 @@ export const updateMechanicStatus = async (req, res) => {
       Number(m.id) === mechanicId ? { ...m, status } : m
     );
 
-    await safeDbQuery('UPDATE mechanics SET status = ? WHERE id = ?', [
-      status,
-      mechanicId,
-    ]);
+    await safeDbQuery(
+      'UPDATE mekanik SET status_active = ? WHERE mechanic_id = ?',
+      [status, mechanicId]
+    );
 
     return res.status(200).json({
       success: true,

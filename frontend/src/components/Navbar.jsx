@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { usePartnerDirectory } from '../context/PartnerDirectoryContext.jsx';
 import BrandLogo from './BrandLogo.jsx';
 import {
   Wrench,
@@ -14,81 +15,9 @@ import {
   ChevronDown,
 } from 'lucide-react';
 
-const DEMO_SWITCH_ACCOUNTS = [
-  {
-    id: 1,
-    role: 'mechanic',
-    phone: '081271829301',
-    name: 'Pos Montir 1 - Balunijuk UBB (BSM)',
-    shortLabel: 'Pos 1 • Balunijuk (BSM)',
-    tag: 'Zona 1',
-    lightTagClass: 'text-emerald-700 bg-emerald-50',
-    darkTagClass: 'text-emerald-400 bg-emerald-500/10',
-  },
-  {
-    id: 2,
-    role: 'mechanic',
-    phone: '081368904412',
-    name: 'Pos Montir 2 - Selindung Baru (Wong Kito)',
-    shortLabel: 'Pos 2 • Selindung (Wong Kito)',
-    tag: 'Zona 2',
-    lightTagClass: 'text-blue-700 bg-blue-50',
-    darkTagClass: 'text-blue-400 bg-blue-500/10',
-  },
-  {
-    id: 3,
-    role: 'mechanic',
-    phone: '082175261096',
-    name: 'Pos Montir 3 - Gabek Dua (Ahiung)',
-    shortLabel: 'Pos 3 • Gabek Dua (Ahiung)',
-    tag: 'Zona 2',
-    lightTagClass: 'text-blue-700 bg-blue-50',
-    darkTagClass: 'text-blue-400 bg-blue-500/10',
-  },
-  {
-    id: 4,
-    role: 'mechanic',
-    phone: '081274996753',
-    name: 'Pos Montir 4 - Pusat Kota Tamansari (Adil)',
-    shortLabel: 'Pos 4 • Tamansari (Adil)',
-    tag: 'Zona 3',
-    lightTagClass: 'text-amber-700 bg-amber-50',
-    darkTagClass: 'text-amber-400 bg-amber-500/10',
-  },
-  {
-    id: 5,
-    role: 'mechanic',
-    phone: '085267418820',
-    name: 'Pos Montir 5 - Kacang Pedang Gerunggang (Jaya Motor)',
-    shortLabel: 'Pos 5 • Gerunggang (Jaya Motor)',
-    tag: 'Zona 3',
-    lightTagClass: 'text-amber-700 bg-amber-50',
-    darkTagClass: 'text-amber-400 bg-amber-500/10',
-  },
-  {
-    id: 6,
-    role: 'mechanic',
-    phone: '081373194508',
-    name: 'Pos Montir 6 - Semabung & Bukit Intan (Sumber Rezeki Motor)',
-    shortLabel: 'Pos 6 • Semabung (Sumber Rezeki)',
-    tag: 'Zona 4',
-    lightTagClass: 'text-violet-700 bg-violet-50',
-    darkTagClass: 'text-violet-400 bg-violet-500/10',
-  },
-  {
-    id: 999,
-    role: 'admin',
-    phone: '081100001111',
-    name: 'Admin Dispatch GIS Bangka',
-    shortLabel: 'Administrator GIS',
-    tag: 'Pusat',
-    lightTagClass: 'text-zinc-700 bg-stone-100',
-    darkTagClass: 'text-sky-400 bg-sky-500/10',
-  },
-];
-
 export default function Navbar({ activePage, setActivePage }) {
-  const { user, logout, quickSwitch } = useAuth();
+  const { user, logout } = useAuth();
+  const { mechanics, stores } = usePartnerDirectory();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -115,25 +44,26 @@ export default function Navbar({ activePage, setActivePage }) {
       badge: 'Mahasiswa / Warga',
     },
     ...(user?.role === 'mechanic'
-      ? [{ id: 'mechanic', label: 'Panel Montir', icon: Wrench, badge: '6 Posko Siaga' }]
+      ? [
+          {
+            id: 'mechanic',
+            label: 'Panel Montir',
+            icon: Wrench,
+            badge: `${mechanics.filter((m) => (m.status || 'SIAGA') === 'SIAGA').length} Posko Siaga`,
+          },
+        ]
       : []),
     ...(user?.role === 'admin'
-      ? [{ id: 'admin', label: 'Monitoring GIS', icon: Compass, badge: 'Disposisi Pusat' }]
+      ? [
+          {
+            id: 'admin',
+            label: 'Monitoring GIS',
+            icon: Compass,
+            badge: `${mechanics.length} Posko • ${stores.length} Toko`,
+          },
+        ]
       : []),
   ];
-
-  const handleSwitchAccount = (acc) => {
-    quickSwitch(acc.role, acc.phone, acc.name, acc.id);
-    setUserDropdownOpen(false);
-    setMobileMenuOpen(false);
-    if (acc.role === 'mechanic') {
-      setActivePage('mechanic');
-    } else if (acc.role === 'admin') {
-      setActivePage('admin');
-    } else {
-      setActivePage('customer');
-    }
-  };
 
   return (
     <header
@@ -340,58 +270,6 @@ export default function Navbar({ activePage, setActivePage }) {
                           : 'Admin GIS'}
                       </span>
                     </div>
-
-                    {/* Fast Demo Role Switcher — hanya untuk Mitra/Admin */}
-                    {isPartnerOrAdmin && (
-                    <div
-                      className={`px-3 py-2 my-1 ${
-                        isOperationalMode ? 'bg-zinc-950/60' : 'bg-concrete'
-                      }`}
-                    >
-                      <p
-                        className={`text-[10px] font-bold uppercase mb-1.5 px-1 ${
-                          isOperationalMode ? 'text-zinc-400' : 'text-zinc-500'
-                        }`}
-                      >
-                        Simulasi Ganti Peran / Posko:
-                      </p>
-                      <div className="flex flex-col gap-1 max-h-52 overflow-y-auto">
-                        {DEMO_SWITCH_ACCOUNTS.map((acc) => {
-                          const isCurrent =
-                            user.role === acc.role &&
-                            Number(user.id) === Number(acc.id);
-                          return (
-                            <button
-                              key={`${acc.role}-${acc.id}`}
-                              type="button"
-                              onClick={() => handleSwitchAccount(acc)}
-                              className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] flex items-center justify-between transition-colors ${
-                                isCurrent
-                                  ? isOperationalMode
-                                    ? 'bg-zinc-800 text-white font-semibold'
-                                    : 'bg-white text-zinc-900 font-semibold shadow-xs'
-                                  : isOperationalMode
-                                  ? 'text-zinc-300 hover:bg-zinc-800/70'
-                                  : 'text-zinc-600 hover:bg-white'
-                              }`}
-                            >
-                              <span className="truncate pr-2">{acc.shortLabel}</span>
-                              <span
-                                className={`text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
-                                  isOperationalMode
-                                    ? acc.darkTagClass
-                                    : acc.lightTagClass
-                                }`}
-                              >
-                                {acc.tag}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    )}
 
                     {/* Akses Langsung Panel Mitra & Pendaftaran Mitra */}
                     <div

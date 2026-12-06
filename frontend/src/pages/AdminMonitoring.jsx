@@ -1,5 +1,8 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import EmergencyMap from '../components/Map/EmergencyMap.jsx';
+import {
+  usePartnerDirectory,
+} from '../context/PartnerDirectoryContext.jsx';
 import { mapAPI, orderAPI, subscribeSharedSync } from '../services/api.js';
 import {
   Activity,
@@ -15,178 +18,24 @@ import {
   Route,
   Eye,
   Phone,
+  Loader2,
 } from 'lucide-react';
 
 const isProPartner = (entity) =>
   Boolean(entity?.partner_plan === 'pro' || entity?.is_pro === true);
 
-const DEFAULT_ZONES = [
-  {
-    id: 1,
-    name: 'Zona 1 - Kampus UBB & Balunijuk',
-    base_rate: 10000,
-    rate_per_km: 3000,
-    coords: [
-      [-2.077484, 106.085577],
-      [-2.060903, 106.088333],
-      [-2.050791, 106.081812],
-      [-2.049442, 106.075067],
-      [-2.033712, 106.054155],
-      [-2.054611, 106.054604],
-      [-2.066072, 106.032118],
-      [-2.076633, 106.027396],
-      [-2.085708, 106.041933],
-    ],
-  },
-  {
-    id: 2,
-    name: 'Zona 2 - Koridor Utara (Selindung - Gabek)',
-    base_rate: 13000,
-    rate_per_km: 3200,
-    coords: [
-      [-2.056544, 106.131487],
-      [-2.084583, 106.159203],
-      [-2.111500, 106.172900],
-      [-2.111500, 106.122500],
-      [-2.111500, 106.040814],
-      [-2.079454, 106.042183],
-      [-2.067828, 106.059975],
-      [-2.076719, 106.074346],
-      [-2.077745, 106.089401],
-      [-2.082190, 106.103430],
-      [-2.056202, 106.131830],
-    ],
-  },
-  {
-    id: 3,
-    name: 'Zona 3 - Pusat Kota (Tamansari - Rangkui - Gerunggang)',
-    base_rate: 15000,
-    rate_per_km: 3500,
-    coords: [
-      [-2.111500, 106.040814],
-      [-2.111500, 106.122500],
-      [-2.155200, 106.122500],
-      [-2.150234, 106.095902],
-      [-2.133137, 106.085980],
-      [-2.113648, 106.040814],
-    ],
-  },
-  {
-    id: 4,
-    name: 'Zona 4 - Koridor Timur & Selatan (Semabung - Bukit Intan - Air Itam)',
-    base_rate: 17000,
-    rate_per_km: 3800,
-    coords: [
-      [-2.111500, 106.122500],
-      [-2.111500, 106.172900],
-      [-2.131428, 106.183154],
-      [-2.151943, 106.179048],
-      [-2.161175, 106.155097],
-      [-2.155200, 106.122500],
-    ],
-  },
-];
-
-const FALLBACK_MECHANICS = [
-  {
-    id: 1,
-    name: 'Pos Montir 1 - Balunijuk UBB (BSM)',
-    zone: 'Zona 1 - Kampus UBB & Balunijuk',
-    phone: '0812-7182-9301',
-    status: 'SIAGA',
-    lat: -2.064500,
-    lng: 106.074100,
-  },
-  {
-    id: 2,
-    name: 'Pos Montir 2 - Selindung Baru (Wong Kito)',
-    zone: 'Zona 2 - Koridor Utara (Selindung - Gabek)',
-    phone: '0813-6890-4412',
-    status: 'SIAGA',
-    lat: -2.097500,
-    lng: 106.108200,
-  },
-  {
-    id: 3,
-    name: 'Pos Montir 3 - Gabek Dua (Ahiung)',
-    zone: 'Zona 2 - Koridor Utara (Selindung - Gabek)',
-    phone: '0821-7526-1096',
-    status: 'SIAGA',
-    lat: -2.099000,
-    lng: 106.109500,
-  },
-  {
-    id: 4,
-    name: 'Pos Montir 4 - Pusat Kota Tamansari (Adil)',
-    zone: 'Zona 3 - Pusat Kota (Tamansari - Rangkui - Gerunggang)',
-    phone: '0812-7499-6753',
-    status: 'SIAGA',
-    lat: -2.124000,
-    lng: 106.111500,
-  },
-  {
-    id: 5,
-    name: 'Pos Montir 5 - Kacang Pedang Gerunggang (Jaya Motor)',
-    zone: 'Zona 3 - Pusat Kota (Tamansari - Rangkui - Gerunggang)',
-    phone: '0852-6741-8820',
-    status: 'SIAGA',
-    lat: -2.118500,
-    lng: 106.098500,
-  },
-  {
-    id: 6,
-    name: 'Pos Montir 6 - Semabung & Bukit Intan (Sumber Rezeki Motor)',
-    zone: 'Zona 4 - Koridor Timur & Selatan (Semabung - Bukit Intan - Air Itam)',
-    phone: '0813-7319-4508',
-    status: 'SIAGA',
-    lat: -2.141500,
-    lng: 106.134500,
-  },
-];
-
-const FALLBACK_STORES = [
-  {
-    id: 1,
-    name: 'Toko Sparepart Balunijuk (Ko Afong)',
-    address: 'Jl. Raya Balunijuk (Depan Apotik Fikri)',
-    lat: -2.064200,
-    lng: 106.073000,
-    is_open: true,
-    jam_operasional: '08:00 - 20:00 WIB',
-  },
-  {
-    id: 2,
-    name: 'Honda Babel Partshop Selindung',
-    address: 'Jl. Raya Pangkalpinang - Sungailiat',
-    lat: -2.098200,
-    lng: 106.107800,
-    is_open: true,
-    jam_operasional: '08:00 - 20:00 WIB',
-  },
-  {
-    id: 3,
-    name: 'Sumber Jaya Motor (Onderdil Pusat Kota)',
-    address: 'Jl. Masjid Jamik / Tamansari, Pusat Kota Pangkalpinang',
-    lat: -2.126500,
-    lng: 106.113500,
-    is_open: true,
-    jam_operasional: '08:00 - 20:00 WIB',
-  },
-  {
-    id: 4,
-    name: 'Cahaya Jaya Motor Semabung',
-    address: 'Jl. Depati Hamzah No.3A, Semabung Baru',
-    lat: -2.138500,
-    lng: 106.128000,
-    is_open: true,
-    jam_operasional: '08:00 - 20:00 WIB',
-  },
-];
-
 export default function AdminMonitoring() {
-  const [mechanics, setMechanics] = useState(FALLBACK_MECHANICS);
-  const [stores, setStores] = useState(FALLBACK_STORES);
-  const [zones, setZones] = useState(DEFAULT_ZONES);
+  const {
+    mechanics,
+    stores,
+    zones,
+    status: directoryStatus,
+    error: directoryError,
+    refresh: refreshDirectory,
+    applyMechanicStatus,
+    applyStoreStatus,
+  } = usePartnerDirectory();
+
   const [orders, setOrders] = useState([]);
 
   const [focusedOrderId, setFocusedOrderId] = useState(null);
@@ -194,65 +43,54 @@ export default function AdminMonitoring() {
   const [loading, setLoading] = useState(false);
   const [statusBanner, setStatusBanner] = useState('');
 
-  const loadMonitoringData = useCallback(async (silent = false) => {
+  const loadInFlightRef = useRef(false);
+
+  const loadOrders = useCallback(async (silent = false) => {
+    if (loadInFlightRef.current) return;
+    loadInFlightRef.current = true;
     if (!silent) setLoading(true);
     try {
-      const [mapRes, ordersRes] = await Promise.all([
-        mapAPI.getInitialData(),
-        orderAPI.getAllOrders(),
-      ]);
-
-      if (mapRes.data?.success && mapRes.data.data) {
-        if (mapRes.data.data.mechanics?.length) {
-          setMechanics(
-            mapRes.data.data.mechanics.map((m) => {
-              const meta = FALLBACK_MECHANICS.find((f) => Number(f.id) === Number(m.id));
-              return { ...meta, ...m };
-            })
-          );
-        }
-        if (mapRes.data.data.stores?.length) {
-          setStores(
-            mapRes.data.data.stores.map((s) => {
-              const meta = FALLBACK_STORES.find((f) => Number(f.id) === Number(s.id));
-              const isOpen =
-                s.is_open === undefined || s.is_open === null
-                  ? meta?.is_open !== false
-                  : s.is_open === true || s.is_open === 1;
-              return {
-                ...meta,
-                ...s,
-                is_open: isOpen,
-                jam_operasional:
-                  s.jam_operasional || meta?.jam_operasional || '08:00 - 20:00 WIB',
-              };
-            })
-          );
-        }
-        if (mapRes.data.data.zones?.length >= DEFAULT_ZONES.length) {
-          setZones(mapRes.data.data.zones);
-        } else {
-          setZones(DEFAULT_ZONES);
-        }
-      }
-
+      const ordersRes = await orderAPI.getAllOrders();
       if (ordersRes.data?.success && Array.isArray(ordersRes.data.orders)) {
         setOrders(ordersRes.data.orders);
       }
     } catch (err) {
       console.warn('Gagal memuat data monitoring GIS:', err);
     } finally {
+      loadInFlightRef.current = false;
       if (!silent) setLoading(false);
     }
   }, []);
 
+  const loadMonitoringData = useCallback(
+    async (silent = false) => {
+      await Promise.all([
+        loadOrders(silent),
+        refreshDirectory({ silent: true }),
+      ]);
+    },
+    [loadOrders, refreshDirectory]
+  );
+
   useEffect(() => {
     loadMonitoringData(false);
     const unsubscribe = subscribeSharedSync(() => {
-      loadMonitoringData(true);
+      loadOrders(true);
     });
-    return unsubscribe;
-  }, [loadMonitoringData]);
+
+    // Polling 10 detik hanya saat tab aktif.
+    const pollId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadOrders(true);
+        refreshDirectory({ silent: true });
+      }
+    }, 10000);
+
+    return () => {
+      unsubscribe();
+      window.clearInterval(pollId);
+    };
+  }, [loadMonitoringData, loadOrders, refreshDirectory]);
 
   useEffect(() => {
     if (
@@ -318,35 +156,45 @@ export default function AdminMonitoring() {
     const nextStatus = orderCycle[(currentIdx + 1) % orderCycle.length];
 
     try {
-      await mapAPI.updateMechanicStatus(mech.id, nextStatus);
+      await applyMechanicStatus(mech.id, nextStatus);
       setStatusBanner(`Status ${mech.name} diubah menjadi ${nextStatus}.`);
-      await loadMonitoringData(true);
     } catch (err) {
-      setStatusBanner('Gagal mengubah status posko. Coba lagi.');
+      setStatusBanner(
+        err?.response?.data?.message ||
+          'Gagal mengubah status posko. Perubahan dibatalkan.'
+      );
     }
   };
 
   const handleToggleStoreStatus = async (st) => {
     const nextIsOpen = st.is_open === false;
     try {
-      await mapAPI.updateStoreStatus(st.id, nextIsOpen);
+      await applyStoreStatus(st.id, nextIsOpen);
       setStatusBanner(`Toko ${st.name} kini ${nextIsOpen ? 'BUKA' : 'TUTUP'}.`);
-      await loadMonitoringData(true);
     } catch (err) {
-      setStatusBanner('Gagal mengubah status toko. Coba lagi.');
+      setStatusBanner(
+        err?.response?.data?.message ||
+          'Gagal mengubah status toko. Perubahan dibatalkan.'
+      );
     }
   };
 
   const handleTogglePartnerPlan = async (entity, kind) => {
     const nextPlan = isProPartner(entity) ? 'reguler' : 'pro';
     try {
-      await mapAPI.updatePartnerPlan(entity.id, nextPlan, kind);
+      const res = await mapAPI.updatePartnerPlan(entity.id, nextPlan, kind);
+      if (!res.data?.success) {
+        throw new Error(res.data?.message || 'Paket mitra gagal diperbarui.');
+      }
       setStatusBanner(
         `${entity.name} kini ${nextPlan === 'pro' ? 'MITRA PRO' : 'MITRA REGULER'}.`
       );
-      await loadMonitoringData(true);
+      await refreshDirectory({ silent: true });
     } catch (err) {
-      setStatusBanner('Gagal mengubah paket mitra. Coba lagi.');
+      setStatusBanner(
+        err?.response?.data?.message ||
+          'Gagal mengubah paket mitra. Coba lagi.'
+      );
     }
   };
 
@@ -387,6 +235,24 @@ export default function AdminMonitoring() {
     return { dot: 'bg-emerald-500', text: 'text-emerald-400' };
   };
 
+  if (
+    directoryStatus === 'idle' ||
+    (directoryStatus === 'loading' && mechanics.length === 0 && stores.length === 0)
+  ) {
+    return (
+      <div className="space-y-4">
+        <div className="h-24 animate-pulse rounded-lg border border-zinc-800 bg-zinc-900" />
+        <div className="h-72 animate-pulse rounded-lg border border-zinc-800 bg-zinc-900" />
+        <p className="flex items-center justify-center gap-2 text-xs text-zinc-400">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Memuat direktori mitra dari server...
+        </p>
+      </div>
+    );
+  }
+
+  const directoryEmpty = mechanics.length === 0 && stores.length === 0;
+
   return (
     <div className="space-y-5">
       {/* Header Monitoring GIS (Minimalist Dark Slate) */}
@@ -400,7 +266,7 @@ export default function AdminMonitoring() {
               Pusat Pengawasan Spasial GIS
             </h1>
             <span className="px-2.5 py-0.5 rounded-md bg-zinc-800 text-[10px] font-bold text-zinc-300 uppercase tracking-wider">
-              4 Zona • 6 Posko • 4 Toko
+              {zones.length} Zona • {mechanics.length} Posko • {stores.length} Toko
             </span>
           </div>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1.5 max-w-2xl">
@@ -418,6 +284,36 @@ export default function AdminMonitoring() {
           <span>Sinkronkan Peta GIS</span>
         </button>
       </div>
+
+      {directoryError && (
+        <div className="flex flex-col gap-2 rounded-lg border border-amber-700/60 bg-amber-950/40 p-3.5 text-xs text-amber-200 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+            <span>{directoryError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => refreshDirectory()}
+            className="inline-flex items-center gap-1.5 self-start rounded-md border border-amber-600 px-2.5 py-1.5 font-bold text-amber-100 hover:bg-amber-600/20 sm:self-auto"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Coba Lagi
+          </button>
+        </div>
+      )}
+
+      {directoryEmpty && !directoryError && (
+        <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-6 text-center">
+          <AlertTriangle className="mx-auto mb-3 h-7 w-7 text-amber-400" />
+          <h2 className="text-sm font-bold text-zinc-100">
+            Direktori mitra masih kosong
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-zinc-400">
+            Belum ada pos montir atau toko sparepart di database. Data akan muncul
+            otomatis setelah mitra mendaftar melalui halaman Pendaftaran Mitra.
+          </p>
+        </div>
+      )}
 
       {/* Notifikasi Status */}
       {statusBanner && (

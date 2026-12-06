@@ -240,22 +240,6 @@ const DEFAULT_ZONES = [
   },
 ];
 
-const DEFAULT_MECHANICS = [
-  { id: 1, name: 'Pos Montir 1 - Balunijuk UBB (BSM)', lat: -2.064500, lng: 106.074100, status: 'SIAGA', phone: '0812-7182-9301' },
-  { id: 2, name: 'Pos Montir 2 - Selindung Baru (Wong Kito)', lat: -2.097500, lng: 106.108200, status: 'SIAGA', phone: '0813-6890-4412' },
-  { id: 3, name: 'Pos Montir 3 - Gabek Dua (Ahiung)', lat: -2.099000, lng: 106.109500, status: 'SIAGA', phone: '0821-7526-1096' },
-  { id: 4, name: 'Pos Montir 4 - Pusat Kota Tamansari (Adil)', lat: -2.124000, lng: 106.111500, status: 'SIAGA', phone: '0812-7499-6753' },
-  { id: 5, name: 'Pos Montir 5 - Kacang Pedang Gerunggang (Jaya Motor)', lat: -2.118500, lng: 106.098500, status: 'SIAGA', phone: '0852-6741-8820' },
-  { id: 6, name: 'Pos Montir 6 - Semabung & Bukit Intan (Sumber Rezeki Motor)', lat: -2.141500, lng: 106.134500, status: 'SIAGA', phone: '0813-7319-4508' },
-];
-
-const DEFAULT_STORES = [
-  { id: 1, name: 'Toko Sparepart Balunijuk (Ko Afong)', lat: -2.064200, lng: 106.073000, address: 'Jl. Raya Balunijuk (Depan Apotik Fikri)', is_open: true, jam_operasional: '08:00 - 20:00 WIB' },
-  { id: 2, name: 'Honda Babel Partshop Selindung', lat: -2.098200, lng: 106.107800, address: 'Jl. Raya Pangkalpinang - Sungailiat', is_open: true, jam_operasional: '08:00 - 20:00 WIB' },
-  { id: 3, name: 'Sumber Jaya Motor (Onderdil Pusat Kota)', lat: -2.126500, lng: 106.113500, address: 'Jl. Masjid Jamik / Tamansari, Pusat Kota Pangkalpinang', is_open: true, jam_operasional: '08:00 - 20:00 WIB' },
-  { id: 4, name: 'Cahaya Jaya Motor Semabung', lat: -2.138500, lng: 106.128000, address: 'Jl. Depati Hamzah No.3A, Semabung Baru', is_open: true, jam_operasional: '08:00 - 20:00 WIB' },
-];
-
 export default function EmergencyMap({
   incidentPoint,
   onIncidentPointChange,
@@ -504,7 +488,7 @@ export default function EmergencyMap({
 
     if (!visibleLayers.stores) return;
 
-    const displayStores = stores && stores.length > 0 ? stores : DEFAULT_STORES;
+    const displayStores = Array.isArray(stores) ? stores : [];
 
     displayStores.forEach((store) => {
       const lat = parseFloat(store.lat || store.latitude || store.pos_lat);
@@ -549,7 +533,7 @@ export default function EmergencyMap({
 
     if (!visibleLayers.mechanics) return;
 
-    const displayMechanics = mechanics && mechanics.length > 0 ? mechanics : DEFAULT_MECHANICS;
+    const displayMechanics = Array.isArray(mechanics) ? mechanics : [];
 
     displayMechanics.forEach((mech) => {
       const lat = parseFloat(mech.lat || mech.latitude || mech.pos_lat);
@@ -559,7 +543,7 @@ export default function EmergencyMap({
 
       const mechName = mech.name || mech.nama || 'Pos Montir Siaga';
       const mechStatus = mech.status || 'SIAGA';
-      const mechPhone = mech.phone || mech.no_hp || '0812-7182-9301';
+      const mechPhone = mech.phone || mech.no_hp || '';
       const isSiaga = mechStatus === 'SIAGA' || mechStatus === 'Available';
 
       const marker = L.marker([lat, lng], {

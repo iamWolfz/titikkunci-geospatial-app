@@ -12,7 +12,20 @@ const JWT_SECRET = process.env.JWT_SECRET || 'titikkunci_super_secret_jwt_key_20
  */
 export const registerPartner = async (req, res) => {
   try {
-    const { full_name, phone_number, partner_type = 'mechanic', location = {} } = req.body;
+    const {
+      full_name,
+      phone_number,
+      partner_type,
+      role: requestedRole,
+      partner_plan,
+      package: packagePlan,
+      location = {},
+      latitude,
+      longitude,
+      lat: latTop,
+      lng: lngTop,
+      address: addressTop,
+    } = req.body || {};
 
     if (!full_name || !phone_number) {
       return res.status(400).json({
@@ -30,27 +43,45 @@ export const registerPartner = async (req, res) => {
     }
 
     const cleanName = String(full_name).trim();
-    const isShop = partner_type === 'shop';
+    if (!cleanName) {
+      return res.status(400).json({
+        success: false,
+        message: 'Nama lengkap mitra tidak boleh kosong.',
+      });
+    }
+
+    const resolvedType = String(partner_type || requestedRole || 'mechanic').toLowerCase();
+    const isShop = resolvedType === 'shop' || resolvedType === 'toko' || resolvedType === 'store';
     const role = isShop ? 'shop' : 'mechanic';
-    const defaultLat = isShop ? -2.098200 : -2.064500;
-    const defaultLng = isShop ? 106.107800 : 106.074100;
-    const lat = Number(location?.lat);
-    const lng = Number(location?.lng);
-    const finalLat = isFinite(lat) ? lat : defaultLat;
-    const finalLng = isFinite(lng) ? lng : defaultLng;
+
+    // Paket B2B (reguler/pro) diterima agar registrasi tidak ditolak; backend demo
+    // belum menyimpan kolom paket, sementara frontend menyimpan statusnya secara lokal.
+    const resolvedPlanRaw = String(partner_plan || packagePlan || 'reguler').toLowerCase();
+    const partnerPlanResolved = resolvedPlanRaw === 'pro' ? 'pro' : 'reguler';
+
+    // Default: pusat Pangkalpinang (fallback aman bila koordinat kosong/tidak valid)
+    const defaultLat = -2.1316;
+    const defaultLng = 106.1169;
+    const rawLat = location?.lat ?? location?.latitude ?? latitude ?? latTop;
+    const rawLng = location?.lng ?? location?.longitude ?? longitude ?? lngTop;
+    const lat = rawLat === '' || rawLat === null || rawLat === undefined ? NaN : Number(rawLat);
+    const lng = rawLng === '' || rawLng === null || rawLng === undefined ? NaN : Number(rawLng);
+    const finalLat = Number.isFinite(lat) && lat >= -90 && lat <= 90 ? lat : defaultLat;
+    const finalLng = Number.isFinite(lng) && lng >= -180 && lng <= 180 ? lng : defaultLng;
     // WKT SRID 4326 memakai urutan (longitude latitude)
     const pointWkt = formatWktPoint({ lng: finalLng, lat: finalLat });
-    const address = String(location?.address || '').trim() || 'Pangkalpinang - Bangka';
+    const address =
+      String(location?.address ?? addressTop ?? '').trim() || 'Pangkalpinang, Bangka Belitung';
 
     if (!isShop) {
       const [existing] = await pool.query(
-        'SELECT * FROM mekanik WHERE phone_number = ?',
+        'SELECT mechanic_id FROM mekanik WHERE phone_number = ? LIMIT 1',
         [cleanPhone]
       );
       if (existing && existing.length > 0) {
         return res.status(409).json({
           success: false,
-          message: 'Nomor telepon sudah terdaftar sebagai mitra montir.',
+          message: 'Nomor WhatsApp sudah terdaftar sebagai mitra montir.',
         });
       }
 
@@ -65,6 +96,10 @@ export const registerPartner = async (req, res) => {
         full_name: cleanName,
         phone_number: cleanPhone,
         status_active: 'SIAGA',
+        partner_plan: partnerPlanResolved,
+        address,
+        lat: finalLat,
+        lng: finalLng,
       };
       const token = jwt.sign(tokenUser, JWT_SECRET, { expiresIn: '7d' });
       return res.status(201).json({
@@ -72,6 +107,18 @@ export const registerPartner = async (req, res) => {
         message: 'Registrasi mitra montir berhasil.',
         token,
         user: tokenUser,
+        mitra: tokenUser,
+      });
+    }
+
+    const [existingShop] = await pool.query(
+      'SELECT store_id FROM toko_sparepart WHERE store_name = ? AND address = ? LIMIT 1',
+      [cleanName, address]
+    );
+    if (existingShop && existingShop.length > 0) {
+      return res.status(409).json({
+        success: false,
+        message: 'Data toko dengan nama dan alamat ini sudah terdaftar.',
       });
     }
 
@@ -86,6 +133,9 @@ export const registerPartner = async (req, res) => {
       full_name: cleanName,
       phone_number: cleanPhone,
       address,
+      partner_plan: partnerPlanResolved,
+      lat: finalLat,
+      lng: finalLng,
     };
     const token = jwt.sign(tokenUser, JWT_SECRET, { expiresIn: '7d' });
     return res.status(201).json({
@@ -93,12 +143,13 @@ export const registerPartner = async (req, res) => {
       message: 'Registrasi mitra toko sparepart berhasil.',
       token,
       user: tokenUser,
+      mitra: tokenUser,
     });
   } catch (error) {
     console.error('Error registering partner:', error);
     return res.status(500).json({
       success: false,
-      message: 'Terjadi kesalahan sistem saat mendaftar.',
+      message: 'Terjadi kesalahan sistem saat mendaftar mitra.',
       error: error.message,
     });
   }

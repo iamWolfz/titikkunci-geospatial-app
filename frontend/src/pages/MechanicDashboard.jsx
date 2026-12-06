@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { usePartnerDirectory } from '../context/PartnerDirectoryContext.jsx';
 import EmergencyMap from '../components/Map/EmergencyMap.jsx';
-import { mapAPI, orderAPI, subscribeSharedSync } from '../services/api.js';
+import { orderAPI, subscribeSharedSync } from '../services/api.js';
 import {
   Wrench,
   RefreshCw,
@@ -12,98 +13,15 @@ import {
   CheckCircle2,
   Radio,
   ExternalLink,
-  ArrowLeftRight,
   FileText,
   MessageCircle,
   ShieldCheck,
   X,
   Route,
   Clock,
+  AlertTriangle,
+  Loader2,
 } from 'lucide-react';
-
-const FALLBACK_MECHANICS = [
-  {
-    id: 1,
-    name: 'Pos Montir 1 - Balunijuk UBB (BSM)',
-    zone: 'ZONA 1 - KAMPUS UBB & BALUNIJUK',
-    phone: '0812-7182-9301',
-    status: 'SIAGA',
-    lat: -2.064500,
-    lng: 106.074100,
-  },
-  {
-    id: 2,
-    name: 'Pos Montir 2 - Selindung Baru (Wong Kito)',
-    zone: 'ZONA 2 - KORIDOR UTARA (SELINDUNG - GABEK)',
-    phone: '0813-6890-4412',
-    status: 'SIAGA',
-    lat: -2.097500,
-    lng: 106.108200,
-  },
-  {
-    id: 3,
-    name: 'Pos Montir 3 - Gabek Dua (Ahiung)',
-    zone: 'ZONA 2 - KORIDOR UTARA (SELINDUNG - GABEK)',
-    phone: '0821-7526-1096',
-    status: 'SIAGA',
-    lat: -2.099000,
-    lng: 106.109500,
-  },
-  {
-    id: 4,
-    name: 'Pos Montir 4 - Pusat Kota Tamansari (Adil)',
-    zone: 'ZONA 3 - PUSAT KOTA (TAMANSARI - RANGKUI - GERUNGGANG)',
-    phone: '0812-7499-6753',
-    status: 'SIAGA',
-    lat: -2.124000,
-    lng: 106.111500,
-  },
-  {
-    id: 5,
-    name: 'Pos Montir 5 - Kacang Pedang Gerunggang (Jaya Motor)',
-    zone: 'ZONA 3 - PUSAT KOTA (TAMANSARI - RANGKUI - GERUNGGANG)',
-    phone: '0852-6741-8820',
-    status: 'SIAGA',
-    lat: -2.118500,
-    lng: 106.098500,
-  },
-  {
-    id: 6,
-    name: 'Pos Montir 6 - Semabung & Bukit Intan (Sumber Rezeki Motor)',
-    zone: 'ZONA 4 - KORIDOR TIMUR & SELATAN (SEMABUNG - BUKIT INTAN - AIR ITAM)',
-    phone: '0813-7319-4508',
-    status: 'SIAGA',
-    lat: -2.141500,
-    lng: 106.134500,
-  },
-];
-
-const FALLBACK_STORES = [
-  {
-    id: 1,
-    name: 'Toko Sparepart Balunijuk (Ko Afong)',
-    lat: -2.064200,
-    lng: 106.073000,
-  },
-  {
-    id: 2,
-    name: 'Honda Babel Partshop Selindung',
-    lat: -2.098200,
-    lng: 106.107800,
-  },
-  {
-    id: 3,
-    name: 'Sumber Jaya Motor (Onderdil Pusat Kota)',
-    lat: -2.126500,
-    lng: 106.113500,
-  },
-  {
-    id: 4,
-    name: 'Cahaya Jaya Motor Semabung',
-    lat: -2.138500,
-    lng: 106.128000,
-  },
-];
 
 function formatWaNumber(rawPhone) {
   const digits = String(rawPhone || '').replace(/\D/g, '');
@@ -142,7 +60,7 @@ function isStoreOpen(store) {
 function buildGoogleMapsNavUrl(order, stores = []) {
   if (!order) return 'https://www.google.com/maps';
   const dest = `${order.incident_lat},${order.incident_lng}`;
-  const storePool = stores && stores.length > 0 ? stores : FALLBACK_STORES;
+  const storePool = Array.isArray(stores) ? stores : [];
 
   let storeCoord = null;
   if (
@@ -174,20 +92,26 @@ function buildGoogleMapsNavUrl(order, stores = []) {
 
 export default function MechanicDashboard() {
   const { user } = useAuth();
+  const {
+    mechanics,
+    stores,
+    zones,
+    status: directoryStatus,
+    refresh: refreshDirectory,
+    applyMechanicStatus,
+  } = usePartnerDirectory();
 
-  const [mechanics, setMechanics] = useState(FALLBACK_MECHANICS);
-  const [stores, setStores] = useState(FALLBACK_STORES);
-  const [zones, setZones] = useState([]);
   const [orders, setOrders] = useState([]);
 
-  const [activeMechanicId, setActiveMechanicId] = useState(() => {
+  // Posko aktif terkunci permanen ke akun montir yang sedang login. Tidak ada
+  // pemindahan posko manual agar montir tidak dapat mengakses posko montir lain.
+  const activeMechanicId = useMemo(() => {
     if (user?.role === 'mechanic' && user?.id) {
       return Number(user.id);
     }
-    return 1;
-  });
+    return null;
+  }, [user]);
 
-  const [historyFilter, setHistoryFilter] = useState('posko'); // 'posko' | 'all'
   const [selectedOrderId, setSelectedOrderId] = useState(null);
   const [statusBanner, setStatusBanner] = useState('');
   const [loading, setLoading] = useState(false);
@@ -197,46 +121,19 @@ export default function MechanicDashboard() {
 
   const activeMechanicIdRef = useRef(activeMechanicId);
   const knownOngoingIdsRef = useRef(null);
+  const loadInFlightRef = useRef(false);
 
   useEffect(() => {
     activeMechanicIdRef.current = activeMechanicId;
+    knownOngoingIdsRef.current = null;
   }, [activeMechanicId]);
 
-  useEffect(() => {
-    if (user?.role === 'mechanic' && user?.id) {
-      const nextId = Number(user.id);
-      if (nextId !== activeMechanicId) {
-        setActiveMechanicId(nextId);
-        setSelectedOrderId(null);
-        setHistoryFilter('posko');
-      }
-    }
-  }, [user, activeMechanicId]);
-
-  const loadDashboardData = useCallback(async (silent = false) => {
+  const loadOrders = useCallback(async (silent = false) => {
+    if (loadInFlightRef.current) return;
+    loadInFlightRef.current = true;
     if (!silent) setLoading(true);
     try {
-      const [mapRes, ordersRes] = await Promise.all([
-        mapAPI.getInitialData(),
-        orderAPI.getAllOrders(),
-      ]);
-
-      if (mapRes.data?.success && mapRes.data.data) {
-        if (mapRes.data.data.mechanics?.length) {
-          setMechanics(
-            mapRes.data.data.mechanics.map((m) => {
-              const meta = FALLBACK_MECHANICS.find((f) => Number(f.id) === Number(m.id));
-              return { ...meta, ...m };
-            })
-          );
-        }
-        if (mapRes.data.data.stores?.length) {
-          setStores(mapRes.data.data.stores);
-        }
-        if (mapRes.data.data.zones?.length) {
-          setZones(mapRes.data.data.zones);
-        }
-      }
+      const ordersRes = await orderAPI.getAllOrders();
 
       if (ordersRes.data?.success && Array.isArray(ordersRes.data.orders)) {
         const fetchedOrders = ordersRes.data.orders;
@@ -283,25 +180,53 @@ export default function MechanicDashboard() {
     } catch (err) {
       console.warn('Gagal memuat data dashboard montir:', err);
     } finally {
+      loadInFlightRef.current = false;
       if (!silent) setLoading(false);
     }
   }, []);
 
+  const loadDashboardData = useCallback(
+    async (silent = false) => {
+      await Promise.all([
+        loadOrders(silent),
+        refreshDirectory({ silent: true }),
+      ]);
+    },
+    [loadOrders, refreshDirectory]
+  );
+
   useEffect(() => {
     loadDashboardData(false);
     const unsubscribe = subscribeSharedSync(() => {
-      loadDashboardData(true);
+      loadOrders(true);
     });
-    return unsubscribe;
-  }, [loadDashboardData]);
+
+    // Polling ringan 10 detik, hanya saat tab terlihat, untuk order & status posko.
+    const pollId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadOrders(true);
+        refreshDirectory({ silent: true });
+      }
+    }, 10000);
+
+    return () => {
+      unsubscribe();
+      window.clearInterval(pollId);
+    };
+  }, [loadDashboardData, loadOrders, refreshDirectory]);
 
   const currentMechanic = useMemo(
     () =>
-      mechanics.find((m) => Number(m.id) === Number(activeMechanicId)) ||
-      mechanics[0] ||
-      FALLBACK_MECHANICS[0],
+      mechanics.find((m) => Number(m.id) === Number(activeMechanicId)) || null,
     [mechanics, activeMechanicId]
   );
+
+  // Akun login montir tidak ditemukan di direktori DB — panel menolak fallback ke posko lain.
+  const isMechanicMissing =
+    user?.role === 'mechanic' &&
+    directoryStatus === 'ready' &&
+    mechanics.length > 0 &&
+    !mechanics.some((m) => Number(m.id) === Number(user.id));
 
   // Aksen pit-wall mengikuti status posko aktif (SIAGA / SIBUK / OFFLINE)
   const poskoStatusAccent = (() => {
@@ -316,15 +241,11 @@ export default function MechanicDashboard() {
     [orders, activeMechanicId]
   );
 
-  const visibleHistoryOrders = useMemo(
-    () => (historyFilter === 'all' ? orders : poskoOrders),
-    [historyFilter, orders, poskoOrders]
-  );
-
   const displayedOrder = useMemo(() => {
     if (selectedOrderId !== null) {
-      const pool = historyFilter === 'all' ? orders : poskoOrders;
-      const found = pool.find((o) => Number(o.order_id) === Number(selectedOrderId));
+      const found = poskoOrders.find(
+        (o) => Number(o.order_id) === Number(selectedOrderId)
+      );
       if (found) return found;
     }
 
@@ -333,29 +254,26 @@ export default function MechanicDashboard() {
         (o) => o.order_status === 'PENDING' || o.order_status === 'PROSES'
       ) || null
     );
-  }, [selectedOrderId, historyFilter, orders, poskoOrders]);
+  }, [selectedOrderId, poskoOrders]);
 
   const isPreviewingHistory =
     displayedOrder &&
     (displayedOrder.order_status === 'SELESAI' ||
       displayedOrder.order_status === 'BATAL');
 
-  const handleSwitchPosko = (newId) => {
-    setActiveMechanicId(Number(newId));
-    setSelectedOrderId(null);
-    setHistoryFilter('posko');
-    setStatusBanner('');
-    knownOngoingIdsRef.current = null;
-  };
-
   const handleUpdateMechanicStatus = async (newStatus) => {
-    if (!currentMechanic) return;
+    if (!currentMechanic) {
+      setStatusBanner('Posko aktif belum tersedia. Muat ulang direktori mitra.');
+      return;
+    }
     try {
-      await mapAPI.updateMechanicStatus(currentMechanic.id, newStatus);
+      await applyMechanicStatus(currentMechanic.id, newStatus);
       setStatusBanner(`Status ${currentMechanic.name} diperbarui menjadi: ${newStatus}`);
-      await loadDashboardData(true);
     } catch (err) {
-      setStatusBanner('Gagal memperbarui status posko. Coba lagi.');
+      setStatusBanner(
+        err?.response?.data?.message ||
+          'Gagal memperbarui status posko. Perubahan dibatalkan.'
+      );
     }
   };
 
@@ -363,21 +281,31 @@ export default function MechanicDashboard() {
     try {
       await orderAPI.updateOrderStatus(orderId, newStatus);
       const nextMechStatus = newStatus === 'PROSES' ? 'SIBUK' : 'SIAGA';
+      const poskoLabel = currentMechanic?.name || 'Posko';
 
       if (newStatus === 'SELESAI') {
         setSelectedOrderId(null);
         setStatusBanner(
-          `Order #${orderId} selesai. ${currentMechanic.name} kembali ke mode SIAGA.`
+          `Order #${orderId} selesai. ${poskoLabel} kembali ke mode SIAGA.`
         );
       } else {
         setStatusBanner(
-          `Status ${currentMechanic.name} diperbarui menjadi: ${nextMechStatus}`
+          `Status ${poskoLabel} diperbarui menjadi: ${nextMechStatus}`
         );
       }
 
       await loadDashboardData(true);
     } catch (err) {
-      setStatusBanner('Gagal memperbarui status pesanan. Coba lagi.');
+      const serverMessage =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.message ||
+        null;
+      setStatusBanner(
+        serverMessage
+          ? `Gagal memperbarui status pesanan: ${serverMessage}`
+          : 'Gagal memperbarui status pesanan. Coba lagi.'
+      );
     }
   };
 
@@ -462,6 +390,53 @@ export default function MechanicDashboard() {
     return 'bg-emerald-500/15 text-emerald-300';
   };
 
+  // Skeleton saat direktori mitra masih dimuat pertama kali.
+  if (
+    !currentMechanic &&
+    (directoryStatus === 'idle' || directoryStatus === 'loading')
+  ) {
+    return (
+      <div className="space-y-4">
+        <div className="h-28 animate-pulse rounded-lg border border-zinc-800 bg-zinc-900" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="h-80 animate-pulse rounded-lg border border-zinc-800 bg-zinc-900 lg:col-span-7" />
+          <div className="h-80 animate-pulse rounded-lg border border-zinc-800 bg-zinc-900 lg:col-span-5" />
+        </div>
+        <p className="flex items-center justify-center gap-2 text-xs text-zinc-400">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Memuat direktori posko dari server...
+        </p>
+      </div>
+    );
+  }
+
+  // Direktori kosong / akun montir tidak terdaftar — tidak ada fallback posko lain.
+  if (!currentMechanic) {
+    return (
+      <div className="rounded-lg border border-amber-700/60 bg-amber-950/40 p-6 text-center">
+        <AlertTriangle className="mx-auto mb-3 h-7 w-7 text-amber-400" />
+        <h2 className="text-sm font-bold text-amber-200">
+          {isMechanicMissing
+            ? 'Akun montir tidak ditemukan di direktori'
+            : 'Belum ada pos montir terdaftar'}
+        </h2>
+        <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-amber-100/80">
+          {isMechanicMissing
+            ? 'Posko aktif terkunci pada akun montir yang sedang login. Hubungi admin bila akun ini belum terdaftar sebagai pos montir.'
+            : 'Direktori mitra dari server kosong. Daftarkan pos montir baru melalui halaman Pendaftaran Mitra agar data tersimpan di database.'}
+        </p>
+        <button
+          type="button"
+          onClick={() => refreshDirectory()}
+          className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-amber-600 bg-amber-600/20 px-3.5 py-2 text-xs font-bold text-amber-100 transition-colors hover:bg-amber-600/30"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Muat Ulang Direktori
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       {/* Top Minimalist Tactical Control Header */}
@@ -480,10 +455,10 @@ export default function MechanicDashboard() {
                 </h1>
                 <span
                   className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${getZoneTagStyle(
-                    currentMechanic.zone
+                    currentMechanic?.zone
                   )}`}
                 >
-                  {currentMechanic.zone || 'WILAYAH OPERASIONAL BANGKA'}
+                  {currentMechanic?.zone || 'WILAYAH OPERASIONAL BANGKA'}
                 </span>
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/15 text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -493,11 +468,11 @@ export default function MechanicDashboard() {
               <div className="text-xs text-zinc-400 mt-1 flex flex-wrap items-center gap-2">
                 <span>
                   Posko Aktif:{' '}
-                  <strong className="text-zinc-100">{currentMechanic.name}</strong>
+                  <strong className="text-zinc-100">{currentMechanic?.name}</strong>
                 </span>
                 <span className="text-zinc-700">•</span>
                 <span className="text-emerald-400 metric flex items-center gap-1">
-                  <Phone className="w-3 h-3" /> {currentMechanic.phone}
+                  <Phone className="w-3 h-3" /> {currentMechanic?.phone}
                 </span>
               </div>
             </div>
@@ -541,26 +516,8 @@ export default function MechanicDashboard() {
           </div>
         </div>
 
-        {/* Row 2: Simulasi Pindah Posko & Refresh */}
-        <div className="pt-3.5 border-t border-zinc-700/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
-            <span className="text-zinc-400 flex items-center gap-1.5 font-medium">
-              <ArrowLeftRight className="w-3.5 h-3.5 text-zinc-500" />
-              <span>Simulasi Pindah Posko:</span>
-            </span>
-            <select
-              value={activeMechanicId}
-              onChange={(e) => handleSwitchPosko(e.target.value)}
-              className="px-3 py-2 bg-zinc-950/80 border border-zinc-700/70 rounded-md text-xs font-semibold text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 max-w-full min-w-0"
-            >
-              {mechanics.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name} ({m.status || 'SIAGA'})
-                </option>
-              ))}
-            </select>
-          </div>
-
+        {/* Row 2: Refresh Order Masuk */}
+        <div className="pt-3.5 border-t border-zinc-700/70 flex items-center justify-end">
           <button
             type="button"
             onClick={() => loadDashboardData(false)}
@@ -958,37 +915,15 @@ export default function MechanicDashboard() {
               </h3>
 
               <div className="flex items-center gap-1 bg-zinc-950/80 p-1 rounded-md text-[11px] flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHistoryFilter('posko');
-                    setSelectedOrderId(null);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
-                    historyFilter === 'posko'
-                      ? 'bg-emerald-600 text-white'
-                      : 'text-zinc-400 hover:text-zinc-100'
-                  }`}
-                >
+                <span className="px-2.5 py-1 rounded-lg font-bold bg-emerald-600 text-white">
                   Posko Ini ({poskoOrders.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHistoryFilter('all')}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
-                    historyFilter === 'all'
-                      ? 'bg-zinc-800 text-white'
-                      : 'text-zinc-400 hover:text-zinc-100'
-                  }`}
-                >
-                  Semua Pos ({orders.length})
-                </button>
+                </span>
               </div>
             </div>
 
-            {visibleHistoryOrders.length > 0 ? (
+            {poskoOrders.length > 0 ? (
               <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                {visibleHistoryOrders.map((ord) => {
+                {poskoOrders.map((ord) => {
                   const isSelected =
                     displayedOrder &&
                     Number(displayedOrder.order_id) === Number(ord.order_id);
@@ -1010,7 +945,6 @@ export default function MechanicDashboard() {
                         <div className="text-[11px] text-zinc-400 truncate mt-0.5">
                           {ord.issue_type} • Rp{' '}
                           {Number(ord.total_cost || 0).toLocaleString('id-ID')}
-                          {historyFilter === 'all' ? ` • ${ord.mechanic_name}` : ''}
                         </div>
                       </div>
 

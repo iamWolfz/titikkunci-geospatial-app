@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import EmergencyMap from '../components/Map/EmergencyMap.jsx';
-import { mapAPI, orderAPI, subscribeSharedSync } from '../services/api.js';
+import { usePartnerDirectory } from '../context/PartnerDirectoryContext.jsx';
+import { orderAPI, subscribeSharedSync } from '../services/api.js';
 import {
   findOptimalDispatchRoute,
   calculateHaversineKm,
@@ -94,96 +95,6 @@ const GEOFENCE_ZONES = [
       [-2.161175, 106.155097],
       [-2.155200, 106.122500],
     ],
-  },
-];
-
-const FALLBACK_MECHANICS = [
-  {
-    id: 1,
-    name: 'Pos Montir 1 - Balunijuk UBB (BSM)',
-    phone: '0812-7182-9301',
-    status: 'SIAGA',
-    lat: -2.064500,
-    lng: 106.074100,
-  },
-  {
-    id: 2,
-    name: 'Pos Montir 2 - Selindung Baru (Wong Kito)',
-    phone: '0813-6890-4412',
-    status: 'SIAGA',
-    lat: -2.097500,
-    lng: 106.108200,
-  },
-  {
-    id: 3,
-    name: 'Pos Montir 3 - Gabek Dua (Ahiung)',
-    phone: '0821-7526-1096',
-    status: 'SIAGA',
-    lat: -2.099000,
-    lng: 106.109500,
-  },
-  {
-    id: 4,
-    name: 'Pos Montir 4 - Pusat Kota Tamansari (Adil)',
-    phone: '0812-7499-6753',
-    status: 'SIAGA',
-    lat: -2.124000,
-    lng: 106.111500,
-  },
-  {
-    id: 5,
-    name: 'Pos Montir 5 - Kacang Pedang Gerunggang (Jaya Motor)',
-    phone: '0852-6741-8820',
-    status: 'SIAGA',
-    lat: -2.118500,
-    lng: 106.098500,
-  },
-  {
-    id: 6,
-    name: 'Pos Montir 6 - Semabung & Bukit Intan (Sumber Rezeki Motor)',
-    phone: '0813-7319-4508',
-    status: 'SIAGA',
-    lat: -2.141500,
-    lng: 106.134500,
-  },
-];
-
-const FALLBACK_STORES = [
-  {
-    id: 1,
-    name: 'Toko Sparepart Balunijuk (Ko Afong)',
-    address: 'Jl. Raya Balunijuk (Depan Apotik Fikri)',
-    lat: -2.064200,
-    lng: 106.073000,
-    is_open: true,
-    jam_operasional: '08:00 - 20:00 WIB',
-  },
-  {
-    id: 2,
-    name: 'Honda Babel Partshop Selindung',
-    address: 'Jl. Raya Pangkalpinang - Sungailiat',
-    lat: -2.098200,
-    lng: 106.107800,
-    is_open: true,
-    jam_operasional: '08:00 - 20:00 WIB',
-  },
-  {
-    id: 3,
-    name: 'Sumber Jaya Motor (Onderdil Pusat Kota)',
-    address: 'Jl. Masjid Jamik / Tamansari, Pusat Kota Pangkalpinang',
-    lat: -2.126500,
-    lng: 106.113500,
-    is_open: true,
-    jam_operasional: '08:00 - 20:00 WIB',
-  },
-  {
-    id: 4,
-    name: 'Cahaya Jaya Motor Semabung',
-    address: 'Jl. Depati Hamzah No.3A, Semabung Baru',
-    lat: -2.138500,
-    lng: 106.128000,
-    is_open: true,
-    jam_operasional: '08:00 - 20:00 WIB',
   },
 ];
 
@@ -284,6 +195,35 @@ function isValidIndonesianPhone(rawPhone) {
   return /^(08\d{8,11}|628\d{8,11})$/.test(digits);
 }
 
+function getOrderId(order) {
+  const id = Number(order?.order_id ?? order?.id);
+  return Number.isFinite(id) ? id : 0;
+}
+
+function normalizePhoneForMatch(rawPhone) {
+  const digits = normalizeIndonesianPhone(rawPhone);
+  if (!digits) return '';
+  if (digits.startsWith('0')) return '62' + digits.slice(1);
+  if (digits.startsWith('62')) return digits;
+  return '62' + digits;
+}
+
+function orderSnapshotKey(order) {
+  if (!order) return '';
+  return [
+    getOrderId(order),
+    order.order_status || '',
+    order.route_revision ?? 0,
+    order.total_cost ?? 0,
+    order.total_km ?? 0,
+    order.eta_minutes ?? 0,
+    order.store_id ?? 'posko',
+    order.store_name || '',
+    order.mechanic_id ?? 0,
+    order.updated_at || '',
+  ].join('|');
+}
+
 function routeSignatureOf(order) {
   if (!order) return '';
   return [
@@ -311,6 +251,11 @@ function readCustomerIdentity() {
 
 export default function CustomerEmergency() {
   const { user } = useAuth();
+  const {
+    mechanics,
+    stores,
+    zones: directoryZones,
+  } = usePartnerDirectory();
 
   // Koordinat awal di depan Kampus UBB Balunijuk
   const [incidentPoint, setIncidentPoint] = useState({
@@ -318,9 +263,14 @@ export default function CustomerEmergency() {
     lng: 106.074500,
   });
 
-  const [mechanics, setMechanics] = useState(FALLBACK_MECHANICS);
-  const [stores, setStores] = useState(FALLBACK_STORES);
-  const [zones, setZones] = useState(GEOFENCE_ZONES);
+  // Zona geofence memakai data server; 4 poligon resmi tetap jadi fallback peta.
+  const zones = useMemo(
+    () =>
+      Array.isArray(directoryZones) && directoryZones.length > 0
+        ? directoryZones
+        : GEOFENCE_ZONES,
+    [directoryZones]
+  );
 
   // State Guided Step Card (Langkah 1: Kendala & Onderdil, Langkah 2: Patokan & Konfirmasi)
   const [formStep, setFormStep] = useState(1);
@@ -357,139 +307,185 @@ export default function CustomerEmergency() {
   const lastActiveOrderRef = useRef(null);
   const lastRouteRevisionRef = useRef(0);
   const lastRouteSignatureRef = useRef('');
+  const syncInFlightRef = useRef(false);
+  const requestSeqRef = useRef(0);
+  const lastResumeSyncRef = useRef(0);
+  const emptyOngoingStrikesRef = useRef(0);
 
   const syncMapAndActiveOrder = useCallback(async () => {
-    try {
-      const [mapRes, ordersRes] = await Promise.all([
-        mapAPI.getInitialData(),
-        orderAPI.getAllOrders(),
-      ]);
+    if (syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    const requestSeq = ++requestSeqRef.current;
 
-      if (mapRes.data?.success && mapRes.data.data) {
-        if (mapRes.data.data.mechanics?.length) {
-          setMechanics(mapRes.data.data.mechanics);
+    try {
+      const ordersRes = await orderAPI.getAllOrders();
+      if (requestSeq !== requestSeqRef.current) return;
+      if (!ordersRes.data?.success || !Array.isArray(ordersRes.data.orders)) return;
+
+      // Guest-first: hanya order milik nomor WhatsApp yang tersimpan di
+      // perangkat ini. Tanpa identitas, form SPK Baru tetap tampil dan order
+      // pelanggan lain tidak pernah dipakai.
+      const savedIdentity = readCustomerIdentity();
+      const myPhone = normalizePhoneForMatch(savedIdentity.phone);
+      const ownOrders = myPhone
+        ? ordersRes.data.orders.filter(
+            (order) =>
+              normalizePhoneForMatch(order.customer_phone) === myPhone
+          )
+        : [];
+
+      const ongoingOrder =
+        ownOrders.find(
+          (order) =>
+            order.order_status === 'PENDING' || order.order_status === 'PROSES'
+        ) || null;
+      const prevOrder = lastActiveOrderRef.current;
+
+      if (ongoingOrder) {
+        emptyOngoingStrikesRef.current = 0;
+        const nextRevision = Number(ongoingOrder.route_revision || 0);
+        const nextSignature = routeSignatureOf(ongoingOrder);
+        const sameOrder =
+          Boolean(prevOrder) && getOrderId(prevOrder) === getOrderId(ongoingOrder);
+
+        if (!sameOrder) {
+          setWaypointNotice(null);
+          lastRouteRevisionRef.current = 0;
+          lastRouteSignatureRef.current = '';
         }
-        if (mapRes.data.data.stores?.length) {
-          setStores(
-            mapRes.data.data.stores.map((st) => {
-              const meta = FALLBACK_STORES.find((f) => Number(f.id) === Number(st.id));
-              const isOpen =
-                st.is_open === undefined || st.is_open === null
-                  ? meta?.is_open !== false
-                  : st.is_open === true || st.is_open === 1;
-              return {
-                ...meta,
-                ...st,
-                is_open: isOpen,
-                jam_operasional:
-                  st.jam_operasional || meta?.jam_operasional || '08:00 - 20:00 WIB',
-              };
-            })
+
+        const prevSignature =
+          lastRouteSignatureRef.current || routeSignatureOf(prevOrder);
+        const waypointChanged =
+          sameOrder &&
+          (nextRevision > Number(prevOrder.route_revision || 0) ||
+            (prevSignature !== nextSignature &&
+              ['mechanic', 'local'].includes(ongoingOrder.waypoint_source)));
+
+        if (waypointChanged) {
+          const poskoMode = !ongoingOrder.store_id;
+          const latestCost = Number(ongoingOrder.total_cost || 0);
+          setWaypointNotice({
+            poskoMode,
+            storeName: ongoingOrder.store_name || null,
+            totalCost: latestCost,
+            totalKm: Number(ongoingOrder.total_km || 0),
+          });
+          setStatusBanner(
+            poskoMode
+              ? `Rute diperbarui montir: menggunakan stok posko tanpa singgah toko. Total terbaru Rp ${latestCost.toLocaleString('id-ID')}.`
+              : `Rute diperbarui montir: singgah ${ongoingOrder.store_name}. Total terbaru Rp ${latestCost.toLocaleString('id-ID')}.`
+          );
+        } else if (
+          sameOrder &&
+          prevOrder.order_status === 'PENDING' &&
+          ongoingOrder.order_status === 'PROSES'
+        ) {
+          setStatusBanner(
+            `Montir (${ongoingOrder.mechanic_name}) telah menerima panggilan #${getOrderId(
+              ongoingOrder
+            )} dan sedang menuju lokasi!`
           );
         }
-        if (mapRes.data.data.zones?.length >= GEOFENCE_ZONES.length) {
-          setZones(mapRes.data.data.zones);
-        } else {
-          setZones(GEOFENCE_ZONES);
-        }
-      }
 
-      if (ordersRes.data?.success && Array.isArray(ordersRes.data.orders)) {
-        const ongoingOrder = ordersRes.data.orders.find(
-          (o) => o.order_status === 'PENDING' || o.order_status === 'PROSES'
+        lastRouteRevisionRef.current = nextRevision;
+        lastRouteSignatureRef.current = nextSignature;
+        lastActiveOrderRef.current = ongoingOrder;
+
+        // Hindari setState bila snapshot primitif tidak berubah.
+        if (
+          !prevOrder ||
+          orderSnapshotKey(prevOrder) !== orderSnapshotKey(ongoingOrder)
+        ) {
+          setActiveOrder(ongoingOrder);
+        }
+
+        const incidentLat = Number(ongoingOrder.incident_location?.lat);
+        const incidentLng = Number(ongoingOrder.incident_location?.lng);
+        if (Number.isFinite(incidentLat) && Number.isFinite(incidentLng)) {
+          setIncidentPoint((prev) =>
+            prev.lat === incidentLat && prev.lng === incidentLng
+              ? prev
+              : { lat: incidentLat, lng: incidentLng }
+          );
+        }
+      } else if (prevOrder) {
+        const finishedMatch = ownOrders.find(
+          (order) =>
+            getOrderId(order) === getOrderId(prevOrder) &&
+            (order.order_status === 'SELESAI' || order.order_status === 'BATAL')
         );
 
-        const prevOrder = lastActiveOrderRef.current;
-
-        if (ongoingOrder) {
-          const nextRevision = Number(ongoingOrder.route_revision || 0);
-          const nextSignature = routeSignatureOf(ongoingOrder);
-          const sameOrder =
-            prevOrder && Number(prevOrder.order_id) === Number(ongoingOrder.order_id);
-
-          if (!sameOrder) {
-            setWaypointNotice(null);
-            lastRouteRevisionRef.current = 0;
-            lastRouteSignatureRef.current = '';
-          }
-          const prevSignature =
-            lastRouteSignatureRef.current || routeSignatureOf(prevOrder);
-          const waypointChanged =
-            sameOrder &&
-            (nextRevision > Number(prevOrder.route_revision || 0) ||
-              (prevSignature !== nextSignature &&
-                ['mechanic', 'local'].includes(ongoingOrder.waypoint_source)));
-
-          if (waypointChanged) {
-            const poskoMode = !ongoingOrder.store_id;
-            const latestCost = Number(ongoingOrder.total_cost || 0);
-            setWaypointNotice({
-              poskoMode,
-              storeName: ongoingOrder.store_name || null,
-              totalCost: latestCost,
-              totalKm: Number(ongoingOrder.total_km || 0),
-            });
-            setStatusBanner(
-              poskoMode
-                ? `Rute diperbarui montir: menggunakan stok posko tanpa singgah toko. Total terbaru Rp ${latestCost.toLocaleString('id-ID')}.`
-                : `Rute diperbarui montir: singgah ${ongoingOrder.store_name}. Total terbaru Rp ${latestCost.toLocaleString('id-ID')}.`
-            );
-          } else if (
-            sameOrder &&
-            prevOrder.order_status === 'PENDING' &&
-            ongoingOrder.order_status === 'PROSES'
-          ) {
-            setStatusBanner(
-              `Montir (${ongoingOrder.mechanic_name}) telah menerima panggilan #${ongoingOrder.order_id} dan sedang menuju lokasi!`
-            );
-          }
-
-          lastRouteRevisionRef.current = nextRevision;
-          lastRouteSignatureRef.current = nextSignature;
-          lastActiveOrderRef.current = ongoingOrder;
-          setActiveOrder(ongoingOrder);
-
-          if (ongoingOrder.incident_location) {
-            setIncidentPoint({
-              lat: Number(ongoingOrder.incident_location.lat),
-              lng: Number(ongoingOrder.incident_location.lng),
-            });
-          }
-        } else {
-          if (prevOrder) {
-            const finishedMatch = ordersRes.data.orders.find(
-              (o) => Number(o.order_id) === Number(prevOrder.order_id)
-            );
-            if (finishedMatch?.order_status === 'SELESAI') {
-              setStatusBanner(
-                `Perbaikan untuk Pesanan #${finishedMatch.order_id} telah SELESAI! Terima kasih telah menggunakan layanan TitikKunci.`
-              );
-            }
-            lastActiveOrderRef.current = null;
-            setWaypointNotice(null);
-            lastRouteRevisionRef.current = 0;
-            lastRouteSignatureRef.current = '';
-            setFormStep(1);
-          }
-          setActiveOrder(null);
+        // Konfirmasi dua siklus sukses sebelum melepas order agar respons kosong
+        // sesaat tidak membuat kartu berkedip kembali ke form.
+        if (!finishedMatch) {
+          emptyOngoingStrikesRef.current += 1;
+          if (emptyOngoingStrikesRef.current < 2) return;
         }
+
+        if (finishedMatch?.order_status === 'SELESAI') {
+          setStatusBanner(
+            `Perbaikan untuk Pesanan #${getOrderId(
+              finishedMatch
+            )} telah SELESAI! Terima kasih telah menggunakan layanan TitikKunci.`
+          );
+        } else if (finishedMatch?.order_status === 'BATAL') {
+          setStatusBanner(
+            `Pesanan #${getOrderId(finishedMatch)} telah dibatalkan.`
+          );
+        }
+
+        emptyOngoingStrikesRef.current = 0;
+        lastActiveOrderRef.current = null;
+        setWaypointNotice(null);
+        lastRouteRevisionRef.current = 0;
+        lastRouteSignatureRef.current = '';
+        setFormStep(1);
+        setActiveOrder((prev) => (prev ? null : prev));
       }
     } catch (err) {
-      console.warn('Sinkronisasi pelanggan berjalan dalam mode lokal:', err);
+      if (requestSeq === requestSeqRef.current) {
+        console.warn(
+          'Sinkronisasi pelanggan gagal:',
+          err?.response?.data?.message || err?.message || err
+        );
+      }
+    } finally {
+      if (requestSeq === requestSeqRef.current) {
+        syncInFlightRef.current = false;
+      }
     }
   }, []);
 
+  const requestSync = useCallback(
+    (event = {}) => {
+      if (event.source === 'visibility' || event.source === 'focus') {
+        const now = Date.now();
+        if (now - lastResumeSyncRef.current < 800) return;
+        lastResumeSyncRef.current = now;
+      }
+      syncMapAndActiveOrder();
+    },
+    [syncMapAndActiveOrder]
+  );
+
   useEffect(() => {
     syncMapAndActiveOrder();
-    // Polling ringan: waypoint/tarif bisa berubah dari panel montir tanpa storage event.
-    const unsubscribe = subscribeSharedSync(
-      () => {
-        syncMapAndActiveOrder();
-      },
-      { pollIntervalMs: 8000 }
-    );
-    return unsubscribe;
-  }, [syncMapAndActiveOrder]);
+
+    // Order hanya berasal dari backend. Event direktori tidak memicu fetch order,
+    // dan listener ini tidak pernah memancarkan emitSync balik.
+    const unsubscribe = subscribeSharedSync(requestSync, {
+      pollIntervalMs: 8000,
+      watchedKeys: [],
+    });
+    const handleFocus = () => requestSync({ source: 'focus' });
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [syncMapAndActiveOrder, requestSync]);
 
   const siagaMechanics = useMemo(
     () => mechanics.filter((m) => !m.status || m.status === 'SIAGA'),
@@ -572,9 +568,10 @@ export default function CustomerEmergency() {
   // Kalkulasi instan (synchronous fallback) selagi rute jalan raya dimuat
   const instantFallbackDispatch = useMemo(() => {
     const candidatePool = siagaMechanics.length > 0 ? siagaMechanics : mechanics;
+    if (candidatePool.length === 0) return null;
     const traffic = evaluateTrafficContext(incidentPoint.lat, incidentPoint.lng);
 
-    let bestMechanic = candidatePool[0] || FALLBACK_MECHANICS[0];
+    let bestMechanic = candidatePool[0];
     let bestTotalKm = Infinity;
     let bestLeg1Km = 0;
     let bestLeg2Km = 0;
@@ -670,14 +667,20 @@ export default function CustomerEmergency() {
     5
   )}|${selectedStoreId || 'none'}|${siagaMechanics.map((m) => m.id).join(',')}`;
 
+  const activeOrderId = getOrderId(activeOrder);
+  const activeOrderStatus = activeOrder?.order_status || '';
+  const isOrderLocked =
+    activeOrderId > 0 &&
+    (activeOrderStatus === 'PENDING' || activeOrderStatus === 'PROSES');
+
   useEffect(() => {
-    if (activeOrder) {
-      setIsRouting(false);
+    if (isOrderLocked) {
+      setIsRouting((prev) => (prev ? false : prev));
       return;
     }
 
     const abortController = new AbortController();
-    setIsRouting(true);
+    setIsRouting((prev) => (prev ? prev : true));
 
     const debounceTimer = setTimeout(async () => {
       try {
@@ -709,7 +712,15 @@ export default function CustomerEmergency() {
       clearTimeout(debounceTimer);
       abortController.abort();
     };
-  }, [activeOrder, currentRequestSignature, mechanics, incidentPoint, selectedStore]);
+  }, [
+    isOrderLocked,
+    activeOrderId,
+    activeOrderStatus,
+    currentRequestSignature,
+    mechanics,
+    incidentPoint,
+    selectedStore,
+  ]);
 
   // Gabungkan hasil rute jalan nyata dengan tarif zona & jasa kerusakan
   const dispatchCalculation = useMemo(() => {
@@ -717,6 +728,26 @@ export default function CustomerEmergency() {
       roadRouteResult?.signature === currentRequestSignature
         ? roadRouteResult.data
         : instantFallbackDispatch;
+
+    if (!activeRouteSource) {
+      // Tidak ada posko di direktori: nilai netral, tanpa memalsukan montir.
+      return {
+        mechanic: null,
+        totalKm: 0,
+        leg1Km: 0,
+        leg2Km: 0,
+        etaMinutes: 0,
+        trafficLabel: '',
+        trafficLevel: '',
+        routeLine: [],
+        routeLegs: null,
+        isRoadSnapped: false,
+        distanceCost: 0,
+        baseRateApplied: 0,
+        passSavings: 0,
+        totalCost: 0,
+      };
+    }
 
     const distanceCost = Math.round(
       activeRouteSource.totalKm * detectedZone.rate_per_km
@@ -816,19 +847,43 @@ export default function CustomerEmergency() {
 
     try {
       const res = await orderAPI.createOrder(payload);
-      if (res.data?.success && res.data.order) {
-        const savedOrder = res.data.order;
-        lastActiveOrderRef.current = savedOrder;
-        setActiveOrder(savedOrder);
-        setFormStep(1);
-        setStatusBanner(
-          `Pesanan #${savedOrder.order_id} tercatat & diteruskan ke ${chosenMech.name}!`
-        );
-
-        const waUrl = buildWhatsAppUrl(savedOrder);
-        setWhatsAppFallbackUrl(waUrl);
-        window.open(waUrl, '_blank', 'noopener,noreferrer');
+      if (!res.data?.success || !res.data.order) {
+        throw new Error(res.data?.message || 'Gagal membuat pesanan darurat.');
       }
+
+      const savedOrder = res.data.order;
+      lastActiveOrderRef.current = savedOrder;
+      setActiveOrder(savedOrder);
+      setFormStep(1);
+      setStatusBanner(
+        `Pesanan #${getOrderId(savedOrder)} tercatat & diteruskan ke ${chosenMech.name}!`
+      );
+
+      // Simpan identitas agar sinkronisasi berikutnya hanya membaca order milik
+      // nomor WhatsApp ini.
+      try {
+        localStorage.setItem(
+          'titikkunci_customer_identity',
+          JSON.stringify({ name: cleanName, phone: cleanPhone })
+        );
+      } catch (e) {
+        // localStorage tidak tersedia — order tetap tersimpan di MySQL.
+      }
+
+      const waUrl = buildWhatsAppUrl(savedOrder);
+      setWhatsAppFallbackUrl(waUrl);
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      const serverMessage =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.message ||
+        null;
+      setStatusBanner(
+        serverMessage
+          ? `Pesanan gagal dikirim: ${serverMessage}`
+          : 'Pesanan gagal dikirim ke server. Periksa koneksi lalu coba lagi.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -849,7 +904,16 @@ export default function CustomerEmergency() {
     } catch (err) {
       lastActiveOrderRef.current = cancelledOrder;
       setActiveOrder(cancelledOrder);
-      setStatusBanner('Gagal membatalkan pesanan. Coba lagi.');
+      const serverMessage =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.message ||
+        null;
+      setStatusBanner(
+        serverMessage
+          ? `Gagal membatalkan pesanan: ${serverMessage}`
+          : 'Gagal membatalkan pesanan. Coba lagi.'
+      );
     }
   };
 
@@ -871,7 +935,10 @@ export default function CustomerEmergency() {
 
   // Data Telemetry Strip (Sinkron dengan activeOrder jika panggilan sedang berjalan)
   const telemetryZoneName = activeOrder?.zone_name || detectedZone.name;
-  const telemetryMechanicName = activeOrder?.mechanic_name || dispatchCalculation.mechanic.name;
+  const telemetryMechanicName =
+    activeOrder?.mechanic_name ||
+    dispatchCalculation.mechanic?.name ||
+    'Belum ada posko tersedia';
   const telemetryKm = activeOrder?.total_km
     ? Number(activeOrder.total_km)
     : dispatchCalculation.totalKm;
@@ -911,6 +978,16 @@ export default function CustomerEmergency() {
       {/* Badge montir siaga & instruksi singkat dipindah ke bilah atas peta (above the fold) */}
 
       {/* Notifikasi Status */}
+      {mechanics.length === 0 && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 shadow-xs">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <span className="font-medium">
+            Belum ada pos montir di direktori server. Panggilan darurat bisa dibuat
+            setelah mitra montir terdaftar.
+          </span>
+        </div>
+      )}
+
       {statusBanner && (
         <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center justify-between gap-2 shadow-xs">
           <div className="min-w-0 flex items-center gap-2">
@@ -1610,7 +1687,7 @@ export default function CustomerEmergency() {
                       <div className="flex justify-between gap-2">
                         <span>Montir Optimal:</span>
                         <span className="font-bold text-zinc-900 text-right">
-                          {dispatchCalculation.mechanic.name}
+                          {dispatchCalculation.mechanic?.name || 'Belum ada pos montir'}
                         </span>
                       </div>
 

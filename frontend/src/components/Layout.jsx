@@ -1,9 +1,11 @@
 import React from 'react';
 import Navbar from './Navbar.jsx';
 import BrandLogo from './BrandLogo.jsx';
+import { usePartnerDirectory } from '../context/PartnerDirectoryContext.jsx';
 import { ShieldCheck, MapPin, Wrench, Database } from 'lucide-react';
 
 export default function Layout({ children, activePage, setActivePage }) {
+  const { mechanics, stores, zones } = usePartnerDirectory();
   // Adaptive Hybrid Theme:
   // - customer / login / register -> Clean Daylight Mode (terbaca tajam di bawah sinar matahari)
   // - mechanic / admin            -> Karbon & Aspal (zinc) — nyaman untuk pemantauan operasional
@@ -92,7 +94,7 @@ export default function Layout({ children, activePage, setActivePage }) {
                 <strong className={isOperationalMode ? 'text-zinc-200' : 'text-zinc-900'}>
                   Semabung – Bukit Intan – Air Itam
                 </strong>{' '}
-                (6 Posko &amp; 4 Toko Part).
+                ({mechanics.length} Posko &amp; {stores.length} Toko Part, {zones.length} Zona Operasi).
               </p>
               <div
                 className={`flex items-center gap-2 text-[11px] font-medium ${

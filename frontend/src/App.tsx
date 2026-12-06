@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
+import { PartnerDirectoryProvider } from './context/PartnerDirectoryContext.jsx';
 import Layout from './components/Layout.jsx';
 import CustomerEmergency from './pages/CustomerEmergency.jsx';
 import MechanicDashboard from './pages/MechanicDashboard.jsx';
@@ -72,7 +73,9 @@ function AppContent() {
 export default function App() {
   return (
     <AuthProvider>
-      <AppContent />
+      <PartnerDirectoryProvider>
+        <AppContent />
+      </PartnerDirectoryProvider>
     </AuthProvider>
   );
 }
